@@ -44,6 +44,7 @@ A field binds by referencing it (`value={state.score}`). `state-convention.ts` r
 - **bindings.ts** — extracts the `@ui-bind` / `@ui-action` marker surface from the AST + comments (the fallback binding convention).
 - **platform-convention.ts** — the recognized structural desktop/mobile variant (`platform === 'mobile' ? <A /> : <B />` over a scaffolded `usePlatform()`), read + write. Without it a conditional child is opaque, and opaque nodes render no children — the whole subtree would vanish.
 - **state-convention.ts** — the typed `state` object reader/writer (the primary binding surface).
+- **ui-kits.ts** / **store-kits.ts** / **store-kit-splices.ts** / **preview-source.ts** — UI kits such as DUCK: the manifest reader, the sandboxes that draw them, their store ops, and the open file as a request for the sandbox (see "UI kits" in `docs/UIDesigner.md`).
 - **root-naming.ts** — unique, valid filename / component-name derivation for new and renamed roots.
 - **aggregator.ts** — `generateUiIndex` / `generateRootComponent` for the file-per-root layout.
 - **store.ts** — the external store (`useSyncExternalStore`): source buffer + parsed tree + binding surface + roots list; file IO; the disk watcher; the root lifecycle (`createRoot` / `selectRootFile` / `renameRoot` / `removeRoot` / `refreshRoots` / `regenerateAggregator`) and every `splice*` write helper.

@@ -10,6 +10,7 @@
 import { getCodeParser } from '../../../lib/logic/code-parser';
 import type { Storage } from '../../../lib/logic/storage/types';
 import { codeToUINodes } from './parse-adapter';
+import { importsModule } from './ui-kits';
 
 export interface UiFile {
   filename: string;
@@ -73,10 +74,18 @@ export async function listTsxFiles(
 
 const classified = new Map<string, { content: string; file: UiFile }>();
 
-async function classify(filename: string, source: string): Promise<UiFile> {
+async function classify(
+  filename: string,
+  source: string,
+  kitModules: readonly string[],
+): Promise<UiFile> {
   const cached = classified.get(filename);
-  if (cached && cached.content === source) return cached.file;
-  const base = { filename, label: uiFileLabel(filename) };
+  const content = `${kitModules.join('|')}\n${source}`;
+  if (cached && cached.content === content) return cached.file;
+  const base = {
+    filename,
+    label: uiFileLabel(filename),
+  };
   const parser = getCodeParser();
   // Without a parser nothing can be judged; opening the file reports that itself.
   if (!parser) return { ...base, editable: true };
@@ -86,7 +95,9 @@ async function classify(filename: string, source: string): Promise<UiFile> {
     if (result.errors && result.errors.length > 0) {
       file = { ...base, editable: false, reason: REASON_SYNTAX };
     } else {
-      const parsed = codeToUINodes(result.program as Parameters<typeof codeToUINodes>[0], source);
+      const parsed = codeToUINodes(result.program as Parameters<typeof codeToUINodes>[0], source, {
+        kitModules,
+      });
       file = parsed
         ? { ...base, editable: true }
         : { ...base, editable: false, reason: REASON_NO_COMPONENT };
@@ -95,14 +106,15 @@ async function classify(filename: string, source: string): Promise<UiFile> {
     // The parser failed, not the file: keep the last answer and ask again on the next scan.
     return cached?.file ?? { ...base, editable: true };
   }
-  classified.set(filename, { content: source, file });
+  classified.set(filename, { content, file });
   return file;
 }
 
-/** The react-ecs files under `src/`, minus `skip`; each says whether the editor can open it. `truncated` says the scene has more `.tsx` files than were read. */
+/** The files under `src/` that use react-ecs or a UI kit, minus `skip`; each says whether the editor can open it. `truncated` says the scene has more `.tsx` files than were read. */
 export async function discoverUiFiles(
   storage: Storage,
   skip: (filename: string, source: string) => boolean,
+  kitModules: readonly string[] = [],
 ): Promise<{ files: UiFile[]; truncated: boolean }> {
   const files: UiFile[] = [];
   const seen = new Set<string>();
@@ -116,9 +128,10 @@ export async function discoverUiFiles(
     } catch {
       continue;
     }
-    if (!importsReactEcs(source) || skip(filename, source)) continue;
+    if (!importsReactEcs(source) && !kitModules.some(m => importsModule(source, m))) continue;
+    if (skip(filename, source)) continue;
     seen.add(filename);
-    files.push(await classify(filename, source));
+    files.push(await classify(filename, source, kitModules));
   }
   for (const filename of classified.keys()) if (!seen.has(filename)) classified.delete(filename);
   return { files, truncated };

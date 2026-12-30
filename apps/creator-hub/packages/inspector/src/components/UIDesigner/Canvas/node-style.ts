@@ -84,6 +84,12 @@ const TEXT_ALIGN_FLEX: Record<
   8: { justifyContent: 'flex-end', alignItems: 'flex-end' },
 };
 
+/** Where text goes in its box: one of the nine `textAlign` places. */
+export const textAlignStyle = (textAlign: number) => ({
+  ...(TEXT_ALIGN_FLEX[textAlign] ?? TEXT_ALIGN_FLEX[4]),
+  textAlign: TEXT_ALIGN_H[textAlign] ?? ('center' as const),
+});
+
 const FONT_FAMILY: Record<number, string> = {
   0: 'sans-serif',
   1: 'serif',

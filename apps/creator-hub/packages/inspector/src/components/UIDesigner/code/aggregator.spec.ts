@@ -209,3 +209,27 @@ describe('when telling a generated aggregator from a hand-written src/ui/index.t
     ).toBe(false);
   });
 });
+
+describe('when the scene uses a UI kit', () => {
+  const roots = [{ component: 'Hud', from: './Hud' }];
+  const kit = (themed: boolean) => ({ module: '@a/kit', name: 'mountKit', themed });
+
+  it('should call its setup before the first render, with the theme when there is one', () => {
+    const plain = generateUiIndex(roots, { kits: [kit(false)] });
+    const themed = generateUiIndex(roots, { kits: [kit(true)] });
+
+    expect(plain).toContain("import { mountKit } from '@a/kit'");
+    expect(plain.indexOf('mountKit()')).toBeGreaterThan(plain.indexOf('setupUi()'));
+    expect(plain.indexOf('mountKit()')).toBeLessThan(plain.indexOf('setUiRenderer('));
+    expect(themed).toContain('mountKit({ theme })');
+    expect(parseSync('index.tsx', themed).errors).toHaveLength(0);
+  });
+
+  it.each([true, false])('should still know the file as generated (themed: %s)', themed => {
+    for (const besideSceneUi of [true, false]) {
+      const src = generateUiIndex(roots, { besideSceneUi, kits: [kit(themed)] });
+      expect(isGeneratedUiIndex(src)).toBe(true);
+      expect(isGeneratedUiIndex(src.replace('mountKit(', 'other(); mountKit('))).toBe(false);
+    }
+  });
+});

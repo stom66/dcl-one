@@ -3,6 +3,7 @@ import { type InteractionStateKey } from './interaction-convention';
 import { isLayerableComponent, UI_BUTTON } from './parse-adapter';
 import type { CodeUINode, InteractionStateStyles } from './types';
 import { state } from './store-core';
+import { findKitComponent } from './ui-kits';
 
 export function astNodeFor(entityId: number): unknown | undefined {
   return state.parsed?.astNodes.get(entityId);
@@ -89,6 +90,24 @@ export function interactionLayerValue(
   const field = COMPONENT_FIELD[componentId];
   if (!node?.interaction || !field) return null;
   return (node.interaction.states[layer]?.[field] as Record<string, unknown>) ?? null;
+}
+
+/** Whether elements can go inside the node: a kit says it for each of its components. */
+export function acceptsChildren(node: CodeUINode): boolean {
+  if (node.opaque || node.componentRef || node.platformVariant) return false;
+  if (!node.kit) return true;
+  return findKitComponent(state.kits, node.kit.module, node.kit.component)?.children ?? true;
+}
+
+/** `guardElementWrite` for adding an element inside the node. */
+export function guardChildren(entityId: number, opName: string): boolean {
+  const node = findCodeNode(state.parsed?.root, entityId);
+  if (node && !acceptsChildren(node)) {
+    console.warn(`[code-mode] ${opName}: <${node.name} /> takes no elements inside it`);
+    return false;
+  }
+  // Props set in the code don't stop an element from holding others, but the plain widgets' rule stays.
+  return !!node?.kit || guardElementWrite(entityId, opName);
 }
 
 export function guardElementWrite(entityId: number, opName: string): boolean {

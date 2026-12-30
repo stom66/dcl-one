@@ -1,0 +1,17 @@
+.ui-designer-rendered-entity {
+  /* As in the client, content doesn't keep an entity from shrinking. */
+  min-width: 0;
+  min-height: 0;
+}
+
+/* A picture or a text that fills its entity, behind what is laid out in it. */
+.ui-designer-rendered-fill {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.ui-designer-rendered-text {
+  line-height: 1.2;
+}

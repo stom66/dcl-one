@@ -14,6 +14,7 @@ import {
   type InteractionStateKey,
   soleSpreadArgument,
 } from './interaction-convention';
+import { collectNamedImports } from './imports';
 import { readNodeName } from './name-marker';
 import {
   branchElement,
@@ -149,6 +150,8 @@ export function isLayerableComponent(componentId: string): boolean {
 export interface CodeToUINodesOptions {
   componentName?: string;
   knownComponents?: string[];
+  /** The npm names of the scene's UI kits: elements imported from them are kit components. */
+  kitModules?: readonly string[];
 }
 
 export function codeToUINodes(
@@ -164,6 +167,7 @@ export function codeToUINodes(
   const spans = new Map<number, Span>();
   const astNodes = new Map<number, AnyNode>();
   const known = new Set(options.knownComponents ?? []);
+  const kitImports = kitImportsOf(program, options.kitModules ?? []);
   let nextId = 1;
   let hasOpaque = false;
 
@@ -172,17 +176,7 @@ export function codeToUINodes(
     const span: Span = [node.start, node.end];
     spans.set(id as unknown as number, span);
     astNodes.set(id as unknown as number, node);
-    const { attrs } = readAttributes(node);
-    const props: ComponentRefProp[] = [];
-    for (const [attrName, attr] of attrs) {
-      const v = attrValue(attr);
-      if (v.ok) {
-        props.push({ name: attrName, value: v.value as string | number | boolean });
-      } else {
-        const e = (attr.value as AnyNode | null)?.expression as AnyNode | undefined;
-        props.push({ name: attrName, expr: e ? source.slice(e.start, e.end) : '' });
-      }
-    }
+    const props = instanceProps(readAttributes(node).attrs, source);
     return {
       entity: id,
       type: 'UiEntity',
@@ -236,7 +230,9 @@ export function codeToUINodes(
   const visitElement = (el: AnyNode, parentEntity?: number): CodeUINode => {
     const name = elementName(el);
     if (name == null) return opaqueNode(el, 'member-name-element', 'Unknown');
-    const type = ELEMENT_TYPE[name];
+    // A kit can have a component of the same name as a widget, such as `Label`.
+    const kit = kitImports.get(name);
+    const type = kit ? 'UiEntity' : ELEMENT_TYPE[name];
     if (!type) {
       if (known.has(name)) return componentRefNode(el, name, parentEntity);
       return opaqueNode(el, 'custom-component', name);
@@ -256,6 +252,7 @@ export function codeToUINodes(
 
     let dynamicProps = false;
     const node: CodeUINode = { entity: id, type, name, span, children: [] };
+    if (kit) node.kit = { ...kit, props: instanceProps(attrs, source) };
     const uiName = readNodeName(source, el);
     if (uiName) node.uiName = uiName;
     const bindings: CanvasBindingRow[] = [];
@@ -395,6 +392,34 @@ export function codeToUINodes(
   const rootVariant = parsePlatformConditional(rootJsx, fnStatements);
   const root = rootVariant ? platformVariantNode(rootVariant) : visitElement(rootJsx);
   return { root, spans, astNodes, hasOpaque };
+}
+
+function instanceProps(attrs: Map<string, AnyNode>, source: string): ComponentRefProp[] {
+  const props: ComponentRefProp[] = [];
+  for (const [name, attr] of attrs) {
+    const v = attrValue(attr);
+    if (v.ok && !v.dynamic) {
+      props.push({ name, value: v.value as string | number | boolean });
+    } else {
+      const e = (attr.value as AnyNode | null)?.expression as AnyNode | undefined;
+      props.push({ name, expr: e ? source.slice(e.start, e.end) : '' });
+    }
+  }
+  return props;
+}
+
+/** The components the file imports from UI kits, by the name it gives them. */
+function kitImportsOf(
+  program: AnyNode,
+  modules: readonly string[],
+): Map<string, { module: string; component: string }> {
+  const out = new Map<string, { module: string; component: string }>();
+  if (modules.length === 0) return out;
+  for (const { from, specifiers } of collectNamedImports(program as any)) {
+    if (!modules.includes(from)) continue;
+    for (const s of specifiers) out.set(s.local, { module: from, component: s.imported });
+  }
+  return out;
 }
 
 function isMapCall(expr: AnyNode | undefined): boolean {

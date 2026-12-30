@@ -16,6 +16,7 @@ import {
   generateRootComponent,
   generateUiIndex,
   isGeneratedUiIndex,
+  type KitSetup,
   readRootInsets,
   SETUP_GUIS,
   type UiScreenInset,
@@ -45,6 +46,8 @@ import {
 import { formatUiSource } from './formatting';
 import { codeToUINodes, findComponentIdSpan, findComponentName } from './parse-adapter';
 import { toComponentName, uniqueFileName } from './root-naming';
+import { refreshUiKits } from './store-kits';
+import { importsModule, type UiKit } from './ui-kits';
 import type { CodeUINode, ParsedUI } from './types';
 import { discoverUiFiles, type UiFile, uiFilesKey } from './ui-files';
 
@@ -71,6 +74,8 @@ export interface CodeState {
   /** The scene has more `.tsx` files than a scan reads, so `uiFiles` may miss some. */
   uiFilesTruncated: boolean;
   componentTrees: Record<string, ResolvedComponent | null>;
+  /** The UI kits the scene has installed. */
+  kits: UiKit[];
   bindingSurface: BindingSurface;
   actions: CodeAction[];
   program: unknown;
@@ -89,6 +94,7 @@ export let state: CodeState = {
   uiFiles: [],
   uiFilesTruncated: false,
   componentTrees: {},
+  kits: [],
   bindingSurface: { variables: [], actions: [] },
   actions: [],
   program: undefined,
@@ -317,6 +323,7 @@ export async function resolveComponentTree(name: string): Promise<ResolvedCompon
     const parsed = codeToUINodes(result.program as any, source, {
       componentName: name,
       knownComponents,
+      kitModules: kitModules(),
     });
     const surface = buildBindingSurface(result.program, result.comments, source);
     const resolved: ResolvedComponent = {
@@ -393,6 +400,8 @@ export function reanchorNodeState(prev: ParsedUI | null, next: ParsedUI | null):
   if (changed) reduxStore.dispatch(selectNodes({ nodes: reanchored }));
 }
 
+const kitModules = () => state.kits.map(k => k.module);
+
 /** What `state` holds for a file whose source has no parse: nothing of the file open before it, whose nodes would place edits by the wrong offsets. */
 const UNPARSED = {
   parsed: null,
@@ -457,7 +466,7 @@ export async function loadAndParse(
         return;
       }
     }
-    const parsed = codeToUINodes(program, source, { knownComponents });
+    const parsed = codeToUINodes(program, source, { knownComponents, kitModules: kitModules() });
     lastComments = (result.comments as unknown[]) ?? [];
     const bindingSurface = buildBindingSurface(
       program,
@@ -658,10 +667,14 @@ export async function refreshUiFiles(): Promise<UiFile[]> {
     }
     return [];
   }
-  const { files, truncated } = await discoverUiFiles(storage, (filename, source) => {
-    if (UI_HELPERS.has(filename)) return true;
-    return filename === UI_INDEX && isGeneratedUiIndex(source);
-  });
+  const { files, truncated } = await discoverUiFiles(
+    storage,
+    (filename, source) => {
+      if (UI_HELPERS.has(filename)) return true;
+      return filename === UI_INDEX && isGeneratedUiIndex(source);
+    },
+    kitModules(),
+  );
   // Read after the scan: a root made while it ran must not also be listed as a file.
   const managed = new Set(state.roots.map(r => r.filename));
   const next = files.filter(
@@ -721,6 +734,22 @@ async function backUpUiIndex(storage: Storage, content: string): Promise<string 
 /** The form the aggregator and the entry were last left in, both of them; see `generateUiIndex`. */
 let besideSceneUi: boolean | undefined;
 
+/** A scene can keep a kit's theme here; `src/ui/index.tsx` then passes it on. */
+const UI_THEME = 'src/ui/theme.ts';
+
+/** The setup calls the kits used by these roots need. */
+async function kitSetups(roots: CodeRoot[]): Promise<KitSetup[]> {
+  const kits = state.kits.filter(k => k.setup);
+  if (kits.length === 0 || roots.length === 0) return [];
+  const sources = await Promise.all(
+    roots.map(r => (r.filename === state.filename ? state.source : readFromDisk(r.filename))),
+  );
+  const themed = /^export (const|let) theme\b/m.test(await readFromDisk(UI_THEME));
+  return kits
+    .filter(k => sources.some(s => importsModule(s, k.module)))
+    .map(k => ({ module: k.module, name: k.setup as string, themed }));
+}
+
 export async function regenerateAggregator(roots: CodeRoot[]): Promise<void> {
   const top = roots.filter(r => r.topLevel);
   const storage = getStorage();
@@ -728,7 +757,7 @@ export async function regenerateAggregator(roots: CodeRoot[]): Promise<void> {
   const beside = await hasSceneUiModule();
   const src = generateUiIndex(
     top.map(r => ({ component: r.name, from: `./${r.name}`, screenInset: r.screenInset })),
-    { besideSceneUi: beside },
+    { besideSceneUi: beside, kits: await kitSetups(top) },
   );
   let existing: string;
   try {
@@ -1026,8 +1055,11 @@ export async function pollDisk(): Promise<void> {
     if (rootsKey(roots) !== prev) await regenerateAggregator(roots);
     if (++pollCount % UI_FILES_SCAN_EVERY === 0) {
       await refreshUiFiles();
+      await refreshUiKits();
       // `src/ui.tsx` appeared or went away: the aggregator and its wiring take the other form.
-      if (roots.length > 0 && besideSceneUi !== (await hasSceneUiModule())) {
+      // A kit's setup depends on what the GUIs use, and on there being a theme.
+      const kitSetup = state.kits.some(k => k.setup);
+      if (roots.length > 0 && (kitSetup || besideSceneUi !== (await hasSceneUiModule()))) {
         await regenerateAggregator(roots);
       }
     }
@@ -1050,6 +1082,7 @@ export function bootstrapCodeMode(): void {
   if (bootstrapped) return;
   bootstrapped = true;
   void (async () => {
+    await refreshUiKits();
     const roots = await refreshRoots();
     if (roots.length > 0) {
       await regenerateAggregator(roots);

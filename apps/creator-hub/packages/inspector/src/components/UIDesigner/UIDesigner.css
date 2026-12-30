@@ -127,6 +127,11 @@
   outline-offset: 1px;
 }
 
+.ui-designer-kit-prop-code {
+  font-size: 12px;
+  color: var(--ui-designer-text-muted);
+}
+
 /* Honor reduced-motion across the whole UI Designer surface — the hover
    reveals, outline fades and palette transitions all collapse to instant. */
 @media (prefers-reduced-motion: reduce) {

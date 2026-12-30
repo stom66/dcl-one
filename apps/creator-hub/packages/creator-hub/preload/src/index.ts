@@ -53,6 +53,7 @@ export * as settings from './modules/settings';
 export * as scene from './modules/scene';
 export * as custom from './modules/custom';
 export * as oxc from './modules/oxc';
+export * as uiPreview from './modules/ui-preview';
 export * as optimizer from './modules/optimizer';
 export * as recording from './modules/recording';
 export * as sceneExport from './modules/scene-export';

@@ -78,6 +78,7 @@ import { CHECKBOX_KINDS } from './field-helpers';
 import { hiddenOnRoot } from './field-helpers';
 import { BindAffordance } from './BindAffordance';
 import { editUiPropertyEvent } from './edit-event';
+import { KitPropsPanel } from '../KitPropsPanel';
 import './PropertyPanel.css';
 
 export { buildAddPatch, isAddableField, isInlineStub } from './field-helpers';
@@ -397,7 +398,7 @@ const PanelHeader: React.FC<{ node: CodeUINode; hidden: boolean; onToggle: () =>
     >
       {node.opaque ? (
         <IoWarningOutline />
-      ) : node.componentRef || soleComponentRef(node) ? (
+      ) : node.kit || node.componentRef || soleComponentRef(node) ? (
         <IoCubeOutline />
       ) : (
         WIDGET_ICONS[classifyNode(node)]
@@ -748,6 +749,12 @@ const PropertyPanelComponent: React.FC = () => {
         <ActiveFlagRow
           entity={selected as Entity}
           expr={codeNode.interaction.activeExpr}
+        />
+      ) : null}
+      {codeNode?.kit ? (
+        <KitPropsPanel
+          key={String(codeNode.entity)}
+          node={codeNode}
         />
       ) : null}
       {allGroups.map(group => {

@@ -12,6 +12,7 @@ import {
 import { SceneRpcServer, type SceneConsoleOutput } from './scene/server';
 import { type Method, type Params, type Result, StorageRPC } from './storage';
 import { CodeParserRPC } from './code';
+import { UiPreviewRPC } from './ui-preview';
 import { AuthenticatedMessageTransport } from './transport';
 
 export type RPCInfo = {
@@ -98,6 +99,7 @@ export function initRpc(
   const storage = new StorageRPC(transport, cbs, params, storageOptions);
   setActiveSceneClient(sceneClient);
   const codeParser = new CodeParserRPC(transport);
+  const uiPreview = new UiPreviewRPC(transport, project);
 
   return {
     ...params,
@@ -105,6 +107,7 @@ export function initRpc(
       clearActiveSceneClient(sceneClient);
       storage.dispose();
       codeParser.dispose();
+      uiPreview.dispose();
       sceneServer.dispose();
       sceneClient.dispose();
       // The iframe is recreated on every scene open, so a transport left listening on

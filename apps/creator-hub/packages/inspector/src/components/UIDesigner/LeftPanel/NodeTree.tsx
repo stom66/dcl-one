@@ -32,7 +32,13 @@ import { useUINodeActions } from '../shared/useUINodeActions';
 import { useUINodeTree } from '../shared/useUINodeTree';
 import { WIDGET_ICONS } from '../shared/widget-catalog';
 import { DesktopIcon, EyeIcon, EyeOffIcon, LockIcon, TrashIcon, UnlockIcon } from '../icons';
-import { addPlatformBranch, spliceAddWidget, spliceMove, spliceRenameNode } from '../code/store';
+import {
+  acceptsChildren,
+  addPlatformBranch,
+  spliceAddWidget,
+  spliceMove,
+  spliceRenameNode,
+} from '../code/store';
 import { PLATFORMS } from '../code/platform-convention';
 import type { CodeUINode } from '../code/types';
 import {
@@ -140,6 +146,7 @@ const NodeTreeImpl: React.FC<{ filter?: string }> = ({ filter = '' }) => {
     const cn = n as CodeUINode;
     if (cn.platformVariant) return <IoSwapHorizontalOutline />;
     if (cn.platform) return PLATFORM_ICONS[cn.platform];
+    if (cn.kit) return <IoCubeOutline />;
     return cn.opaque ? <IoWarningOutline /> : WIDGET_ICONS[classifyNode(n)];
   }, []);
   const isOpen = useCallback(
@@ -177,10 +184,8 @@ const NodeTreeImpl: React.FC<{ filter?: string }> = ({ filter = '' }) => {
 
   const handleDrop = useCallback((source: UINode, target: UINode, dropType: DropType) => {
     if (source.entity === target.entity) return;
-    if ((target as CodeUINode).opaque && dropType === 'inside') return;
-    if ((target as CodeUINode).componentRef && dropType === 'inside') return;
+    if (dropType === 'inside' && !acceptsChildren(target as CodeUINode)) return;
     if ((target as CodeUINode).platform) return;
-    if ((target as CodeUINode).platformVariant && dropType === 'inside') return;
     void spliceMove(source.entity as unknown as number, {
       kind: dropType === 'inside' ? 'into' : dropType,
       targetId: target.entity as unknown as number,
@@ -194,7 +199,7 @@ const NodeTreeImpl: React.FC<{ filter?: string }> = ({ filter = '' }) => {
       const t = target as CodeUINode;
       const dt: DropType =
         target.entity === tree?.entity && dropType !== 'inside' ? 'inside' : dropType;
-      if (dt === 'inside' && (t.opaque || t.componentRef || t.platformVariant)) return;
+      if (dt === 'inside' && !acceptsChildren(t)) return;
       if (t.platform) return;
       void spliceAddWidget(target.entity as unknown as number, dt, drag.type, drag.preset);
     },

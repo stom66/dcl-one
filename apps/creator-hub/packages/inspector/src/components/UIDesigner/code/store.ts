@@ -8,7 +8,10 @@ export {
 } from './store-core';
 export type { CodeRoot, CodeState, ResolvedComponent } from './store-core';
 export type { UiFile } from './ui-files';
+export { canPreview, refreshUiKits } from './store-kits';
+export type { UiKit, UiKitComponent, UiKitLayout, UiKitProp } from './ui-kits';
 export {
+  acceptsChildren,
   codeComponentValueForLayer,
   findCodeLayoutParent,
   findCodeNode,
@@ -44,6 +47,7 @@ import {
   toggleTopLevelUnlocked,
   unsetInstancePropUnlocked,
 } from './store-splices';
+import { spliceKitPropUnlocked } from './store-kit-splices';
 import {
   addBindActionUnlocked,
   addBindPropUnlocked,
@@ -70,6 +74,7 @@ import {
   unbindAttributeUnlocked,
 } from './store-bindings';
 
+export const spliceKitProp = exclusive(spliceKitPropUnlocked);
 export const undoCode = exclusive(undoCodeUnlocked);
 export const redoCode = exclusive(redoCodeUnlocked);
 export const createRoot = exclusive(createRootUnlocked);

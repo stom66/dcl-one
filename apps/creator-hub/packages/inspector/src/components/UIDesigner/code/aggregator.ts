@@ -23,6 +23,14 @@ export interface UiRoot {
   screenInset?: UiScreenInset;
 }
 
+/** A UI kit's setup function, which the aggregator calls before the first render. */
+export interface KitSetup {
+  module: string;
+  name: string;
+  /** Pass it the scene's theme, `src/ui/theme.ts`. */
+  themed: boolean;
+}
+
 /** Recover each root's screen inset from an existing aggregator, keyed by component name. */
 export function readRootInsets(source: string): Record<string, UiScreenInset> {
   const insets: Record<string, UiScreenInset> = {};
@@ -50,14 +58,23 @@ export const SETUP_GUIS = 'setupGuis';
  * and the `./ui` module path, it exports `setupGuis()` and adds a renderer
  * beside that one (`addUiRenderer`, in every react-ecs the editor supports).
  */
-export function generateUiIndex(roots: UiRoot[], opts: { besideSceneUi?: boolean } = {}): string {
+export function generateUiIndex(
+  roots: UiRoot[],
+  opts: { besideSceneUi?: boolean; kits?: KitSetup[] } = {},
+): string {
   const VALID = /^[A-Za-z_][A-Za-z0-9_]*$/;
   const safeRoots = roots.filter(r => {
     if (VALID.test(r.component)) return true;
     console.warn('[code-mode] skipping root with non-identifier component name', r.component);
     return false;
   });
-  const imports = safeRoots.map(r => `import { ${r.component} } from '${r.from}'`).join('\n');
+  const kits = opts.kits ?? [];
+  const imports = [
+    ...kits.map(k => `import { ${k.name} } from '${k.module}'`),
+    ...safeRoots.map(r => `import { ${r.component} } from '${r.from}'`),
+    ...(kits.some(k => k.themed) ? [`import { theme } from './theme'`] : []),
+  ].join('\n');
+  const kitCalls = kits.map(k => `  ${k.name}(${k.themed ? '{ theme }' : ''})\n`).join('');
   const insetOf = (r: UiRoot): UiScreenInset => r.screenInset ?? DEFAULT_SCREEN_INSET;
   const children = safeRoots
     .map(r => {
@@ -74,9 +91,9 @@ export function generateUiIndex(roots: UiRoot[], opts: { besideSceneUi?: boolean
   const ecsImport = opts.besideSceneUi ? `import { engine } from '@dcl/sdk/ecs'\n` : '';
   const setup = opts.besideSceneUi
     ? `export function ${SETUP_GUIS}() {
-  ReactEcsRenderer.addUiRenderer(engine.addEntity(), () => (`
+${kitCalls}  ReactEcsRenderer.addUiRenderer(engine.addEntity(), () => (`
     : `export function setupUi() {
-  ReactEcsRenderer.setUiRenderer(() => (`;
+${kitCalls}  ReactEcsRenderer.setUiRenderer(() => (`;
   return `/** @jsx ReactEcs.createElement */
 ${ecsImport}import ReactEcs, { ${namedImports} } from '@dcl/sdk/react-ecs'
 ${imports}
@@ -106,12 +123,22 @@ export function isGeneratedUiIndex(source: string): boolean {
   for (const m of source.matchAll(
     /^import \{ ([A-Za-z_]\w*) \} from ['"]\.\/([A-Za-z_]\w*)['"];?\r?$/gm,
   )) {
-    if (m[1] === m[2]) {
+    if (m[1] === m[2] && m[1] !== 'theme') {
       roots.push({ component: m[1], from: `./${m[2]}`, screenInset: insets[m[1]] ?? 'none' });
     }
   }
+  const kits: KitSetup[] = [];
+  for (const m of source.matchAll(
+    /^import \{ ([A-Za-z_]\w*) \} from ['"](?!@dcl\/)([@\w][\w./~-]*)['"];?\r?$/gm,
+  )) {
+    kits.push({
+      module: m[2],
+      name: m[1],
+      themed: new RegExp(`^\\s*${m[1]}\\(\\{ theme \\}\\)`, 'm').test(source),
+    });
+  }
   return [false, true].some(
-    besideSceneUi => text === unformatted(generateUiIndex(roots, { besideSceneUi })),
+    besideSceneUi => text === unformatted(generateUiIndex(roots, { besideSceneUi, kits })),
   );
 }
 

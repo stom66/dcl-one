@@ -24,6 +24,7 @@ import * as skills from './skills';
 import * as config from './config';
 import * as mobileDebug from './mobile-debug-server';
 import * as oxc from './oxc';
+import * as uiPreview from './ui-preview';
 import * as metrics from './metrics';
 import * as ai from './ai';
 import * as aiSharing from './ai-sharing';
@@ -177,6 +178,7 @@ export function initIpc({ beforeQuitCleanup }: InitIpcOptions) {
   handle('skills.updateProject', (_event, path) => skills.updateProjectSkills(path));
 
   handle('oxc.parse', (_event, filename, source) => oxc.parse(filename, source));
+  handle('uiPreview.bundle', (_event, path, request) => uiPreview.bundle(path, request));
 
   // ai assistant — `ai.send` streams AiEvents back to the calling WebContents over
   // AI_STREAM_EVENT; the returned turnId lets the renderer correlate the stream.

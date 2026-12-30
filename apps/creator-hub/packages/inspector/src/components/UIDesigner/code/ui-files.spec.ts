@@ -196,4 +196,17 @@ describe('discoverUiFiles', () => {
 
     expect(file).toMatchObject({ editable: false, reason: REASON_NO_COMPONENT });
   });
+
+  it('should list a file that only imports a UI kit', async () => {
+    const HUD = `import { Bar } from 'demo-kit'
+
+export const Hud = () => <Bar />
+`;
+    await seed({ 'src/hud.tsx': HUD });
+
+    expect((await discoverUiFiles(storage, () => false)).files).toEqual([]);
+    expect((await discoverUiFiles(storage, () => false, ['demo-kit'])).files).toMatchObject([
+      { filename: 'src/hud.tsx' },
+    ]);
+  });
 });

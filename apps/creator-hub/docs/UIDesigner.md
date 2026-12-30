@@ -118,7 +118,7 @@ Never add a member to an already-released `inspector::UIState` version in `versi
 The GUIs list shows two kinds of entry (`LeftPanel/CodeRootsList.tsx`):
 
 - **Roots**: `src/ui/<Name>.tsx`, a component-named file directly in `src/ui/`. The editor owns their lifecycle: create, rename, delete, top-level toggle, and the generated `src/ui/index.tsx` that wires them (`refreshRoots`, `code/store-core.ts`).
-- **UI files**: every other `src/**/*.tsx` that imports `@dcl/sdk/react-ecs` or `@dcl/react-ecs`, such as `src/ui.tsx`, `src/client/ui/Hud.tsx` or `src/ui/widgets/card.tsx` (`refreshUiFiles`, `code/ui-files.ts`). They are listed by their path below `src/` and kept in `CodeState.uiFiles`, apart from `roots`, so nothing that treats a root as a nestable, aggregator-wired component sees them.
+- **UI files**: every other `src/**/*.tsx` that imports `@dcl/sdk/react-ecs` or `@dcl/react-ecs`, such as `src/ui.tsx`, `src/client/ui/Hud.tsx` or `src/ui/widgets/card.tsx` (`refreshUiFiles`, `code/ui-files.ts`). A file that imports only a UI kit counts too (see "UI kits"). They are listed by their path below `src/` and kept in `CodeState.uiFiles`, apart from `roots`, so nothing that treats a root as a nestable, aggregator-wired component sees them.
 
 A UI file opens like a root and is spliced in place, but the editor never wires, renames or deletes it, and it has no top-level toggle or Scene Inset: the scene's own code calls `setUiRenderer` for it. The canvas shows the first top-level function that returns JSX, the parser's rule when it is given no component name.
 
@@ -143,6 +143,37 @@ A scan lists `src/` recursively and reads every `.tsx` over the storage bridge, 
 One case does change the scene's `./ui` import. When the editor had wired `setupUi` to its own aggregator and a `src/ui.tsx` that exports no `setupUi` appears, that import no longer resolves, so `wireSetupGuis` drops `setupUi` from it and turns its uses into `setupGuis`. A `src/ui.tsx` with any `export *`, or one that can't be read or parsed, may export `setupUi` after all, so the scene's import is then left alone.
 
 When `src/ui.tsx` goes away, or appears, the aggregator is regenerated in the other form, on the disk poll's next scan or on any root change before it, and `regenerateAggregator` itself rewires `src/index.ts` whenever the form changed: `setupGuis()` becomes `setupUi()`, or is dropped when the scene already calls `setupUi()`. A blank `src/ui.tsx` is still removed (`removeBlankSceneUiModule`), since it would shadow the aggregator as `./ui`. A `src/ui.tsx` or `src/ui/index.tsx` that exists and can't be read is never taken for blank or generated: it is left as it is. The change of form stays due, and the next scan tries it again, until both `src/ui/index.tsx` and `src/index.ts` are in the new form. The same goes for a first wiring that fails, such as with a syntax error in `src/index.ts`. `restoreOrphanedUiImport` still restores a `src/ui.tsx.bak` that an earlier version of the editor left when `./ui` resolves to nothing.
+
+## UI kits
+
+A UI kit is an npm package of react-ecs components, such as DUCK (`@stom66/dcl-ui-component-kit`). The editor draws a kit's components and edits their props. Nothing in the editor is specific to DUCK but the name of a DUCK from before it had a manifest (`DUCK_KIT`).
+
+### The manifest
+
+A kit names its manifest in `package.json`, `"dclUiKit": "./ui-kit.json"`. `code/ui-kits.ts` reads it and drops entries it can't use.
+
+| Field | What it is |
+| --- | --- |
+| `name` | The kit's name |
+| `setup` | A function the kit exports, called once before the first render with nothing, or with `{ theme }` when the scene has a `src/ui/theme.ts` that exports `theme` |
+| `components[]` | `name` (the export), `label`, `category`, `description`, `template`, `children`, `props` |
+| `components[].template` | The element to add for a new one, with `{id}` where its id goes. Not used yet |
+| `components[].children` | Whether other elements can go inside it. A drop on one that takes none goes to the container around it |
+| `components[].props[]` | `name`, `type`, `options`, `description`, `required`, `common` (shown first, not under "More options") |
+| `layouts[]` | `name` (the component the file exports), `label`, `description`, `file` (a `.tsx` in the package). Not used yet |
+
+A prop's `type` is `string`, `number`, `boolean`, `enum`, `color`, `size` (a number, or text such as `'50%'`), `callback`, or `code` for the rest, which the panel shows and leaves to the code. An unknown type reads as `code`.
+
+### Drawing them
+
+What a kit component looks like is only known by running it, so the editor does:
+
+1. Creator Hub's main process bundles the installed kits with the scene's own esbuild and SDK (`main/src/modules/ui-preview.ts`, over the `UiPreview` RPC).
+2. The inspector runs the bundle in a worker inside an `<iframe sandbox="allow-scripts">` with an opaque origin (`lib/logic/ui-preview/sandbox.ts`), so scene code can't reach the page, the scene's files or the RPC bridges. A run that hangs is stopped.
+3. `code/preview-source.ts` turns the open file's tree into a request, the kit renders it with the real react-ecs, and the resulting UI entities come back as data.
+4. `Canvas/RenderedEntity.tsx` draws those entities, with the file's own editable elements in their places.
+
+Without the Creator Hub there is no bundler: kit components then show as a labelled box, and stay editable.
 
 ## Scene Inset (screenInset)
 

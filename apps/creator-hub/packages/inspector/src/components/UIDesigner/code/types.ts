@@ -27,6 +27,8 @@ export interface CodeUINode extends UINode {
   uiName?: string;
   opaque?: { reason: string; raw: string };
   componentRef?: { name: string; props: ComponentRefProp[] };
+  /** Set for a UI kit's component: the package it comes from, its name there, and the props set on it. */
+  kit?: { module: string; component: string; props: ComponentRefProp[] };
   uiButton?: Record<string, unknown>;
   dynamicProps?: boolean;
   interaction?: CodeInteraction;
@@ -35,7 +37,7 @@ export interface CodeUINode extends UINode {
   children: CodeUINode[];
 }
 
-/** A prop value set on a component-ref instance: a static literal (`value`) or a bound expression's source text (`expr`). */
+/** A prop value set on an instance of a component: a static literal (`value`) or a bound expression's source text (`expr`). */
 export interface ComponentRefProp {
   name: string;
   value?: string | number | boolean;

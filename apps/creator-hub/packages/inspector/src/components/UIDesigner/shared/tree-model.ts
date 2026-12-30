@@ -103,6 +103,7 @@ export function nodeLabelText(n: UINode): string {
   if (ref) return ref.componentRef?.name ?? ref.name;
   const cn = n as CodeUINode;
   if (cn.uiName) return cn.uiName;
+  if (cn.kit) return cn.kit.component;
   return cn.opaque || cn.platformVariant
     ? n.name || `${n.type} ${String(n.entity)}`
     : classifyNode(n);

@@ -11,6 +11,7 @@ import type { PreviewStartOptions, ReleaseNotes } from './settings';
 import type { Config, EditorConfig } from './config';
 import type { Env } from './env';
 import type { OxcParseResult } from './oxc';
+import type { UiPreviewBundle, UiPreviewRequest } from './ui-preview';
 import type { MetricsRequest, MetricsResponse } from './metrics';
 import type { AiSharingQueuedItem, AiTurnRecord } from './ai-sharing';
 import type { SkillsUpdateStatus } from './skills';
@@ -265,6 +266,7 @@ export interface Ipc {
   // Bring the calling window to the front (a dialog opened there from another window).
   'electron.focusWindow': () => Promise<void>;
   'oxc.parse': (filename: string, source: string) => Promise<OxcParseResult>;
+  'uiPreview.bundle': (path: string, request: UiPreviewRequest) => Promise<UiPreviewBundle>;
   'optimizer.scan': (path: string) => Promise<OptimizeScanResult>;
   'optimizer.run': (path: string, options: OptimizeOptions) => Promise<OptimizeResult>;
   'optimizer.revert': (path: string) => Promise<{ restored: number }>;

@@ -45,6 +45,7 @@ import { insetRect } from '../shared/safe-areas';
 import { useUINodeActions } from '../shared/useUINodeActions';
 import { useUINodeTree } from '../shared/useUINodeTree';
 import {
+  acceptsChildren,
   createRoot as createCodeRoot,
   spliceMove,
   spliceSetRootChild,
@@ -57,6 +58,8 @@ import type { MoveAnchor } from '../code/store';
 import { buildResolveMap, instanceResolveMap } from '../code/bindings';
 import { previewLayers, resolveInteractionPreview } from '../code/interaction-preview';
 import type { CodeUINode } from '../code/types';
+import type { RenderedEntity } from '../../../lib/logic/ui-preview';
+import { type KitPreview, useKitPreview } from '../shared/useKitPreview';
 import { MixedContentField } from '../RightPanel/PropertyPanel/MixedContentField';
 import { seedSegments } from '../RightPanel/PropertyPanel/MixedContentField/segments';
 import { previewBoundText } from '../shared/tree-model';
@@ -86,6 +89,7 @@ import type { Box, Flow, InsertionSlot } from './reorder';
 import { flowFrom, insertionSlot } from './reorder';
 import { hiddenStyle, nodeStyle, rendersText, TEXT_VALUE_FIELD, textureStyle } from './node-style';
 import { renderTextMarkup } from './text-markup';
+import { RenderedContents, renderedBoxStyle } from './RenderedEntity';
 import { MobileHudPreview } from './MobileHudPreview';
 import { SafeAreaOverlay } from './SafeAreaOverlay';
 import { HudGuidesIcon, MobileIcon, SafeAreaFrameIcon } from './toolbar-icons';
@@ -115,6 +119,13 @@ const HANDLE_AXES: Record<
 const HANDLE_DIRS: HandleDir[] = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
 
 import './Canvas.css';
+
+/** What the open file's kit components draw. */
+const KitPreviewContext = React.createContext<KitPreview>({
+  nodes: {},
+  errors: {},
+  byId: new Map(),
+});
 
 const VarPreviewContext = React.createContext<(expr: string) => string | undefined>(
   () => undefined,
@@ -186,7 +197,14 @@ function reorderIndicatorStyle(ro: ReorderDrag): React.CSSProperties {
     : { position: 'absolute', top: main, left: cross, height: 2, width: crossLength };
 }
 
-type CanvasNodeProps = { node: CodeUINode; hidden?: boolean };
+type CanvasNodeProps = {
+  node: CodeUINode;
+  hidden?: boolean;
+  /** For a kit's component: the entity it draws, which takes the place of the node's own look. */
+  drawn?: RenderedEntity;
+  /** For a kit's component that draws nothing here: its name, to have something to select. */
+  badge?: string;
+};
 
 const CanvasNodeActions: React.FC<{ entity: Entity }> = ({ entity }) => {
   const { remove, duplicate } = useUINodeActions();
@@ -237,7 +255,7 @@ const CanvasNodeActions: React.FC<{ entity: Entity }> = ({ entity }) => {
   );
 };
 
-const CanvasNode: React.FC<CanvasNodeProps> = ({ node, hidden }) => {
+const CanvasNode: React.FC<CanvasNodeProps> = ({ node, hidden, drawn, badge }) => {
   const dispatch = useAppDispatch();
   const isSelected = useAppSelector(state => getSelectedNodes(state).includes(node.entity));
   const isLocked = useAppSelector(
@@ -308,8 +326,18 @@ const CanvasNode: React.FC<CanvasNodeProps> = ({ node, hidden }) => {
   const texSrc = tex?.$case === 'texture' ? tex.texture?.src : undefined;
   const texUrl = useAssetUrl(texSrc);
 
+  const { byId } = useContext(KitPreviewContext);
+  const renderNode = useCallback(
+    (id: number) => {
+      const child = byId.get(id);
+      return child ? <CanvasNodeView node={child} /> : null;
+    },
+    [byId],
+  );
+
   const divRef = useRef<HTMLDivElement | null>(null);
 
+  const isRootNode = !(node.uiTransform as PBUiTransform | undefined)?.parent;
   const [{ isOver }, drop] = useDrop<UIDesignerDragItem, unknown, { isOver: boolean }>(
     () => ({
       accept: UI_DESIGNER_DND_TYPE,
@@ -327,21 +355,26 @@ const CanvasNode: React.FC<CanvasNodeProps> = ({ node, hidden }) => {
     }),
     [node.entity],
   );
+  // A drop on a node that holds no elements goes to the container around it.
+  const takesDrops = isRootNode || acceptsChildren(node);
 
   const setRef = useCallback(
     (el: HTMLDivElement | null) => {
       divRef.current = el;
-      drop(el);
+      drop(takesDrops ? el : null);
       if (el) {
         registerNodeElement(node.entity, el);
       } else {
         unregisterNodeElement(node.entity);
       }
     },
-    [drop, node.entity],
+    [drop, node.entity, takesDrops],
   );
 
-  const t = (node.uiTransform ?? null) as PBUiTransform | null;
+  const parent = (node.uiTransform as PBUiTransform | undefined)?.parent;
+  const t = (
+    drawn ? { ...drawn.uiTransform, parent } : (node.uiTransform ?? null)
+  ) as PBUiTransform | null;
   const isRoot = !t?.parent;
   const tool = useAppSelector(getUIDesignerTool);
   const canDragMove =
@@ -807,7 +840,7 @@ const CanvasNode: React.FC<CanvasNodeProps> = ({ node, hidden }) => {
     };
   }, [isResizing, node.entity]);
 
-  const baseStyle = nodeStyle(previewNode);
+  const baseStyle = drawn ? renderedBoxStyle(drawn) : nodeStyle(previewNode);
   const liveOffset = isDragging || isReordering ? liveOffsetRef.current : (groupLive ?? heldOffset);
   let style: React.CSSProperties = liveOffset
     ? {
@@ -844,7 +877,7 @@ const CanvasNode: React.FC<CanvasNodeProps> = ({ node, hidden }) => {
     if (optimisticPos.marginLeft !== undefined) style.marginLeft = `${optimisticPos.marginLeft}px`;
   }
 
-  if (texUrl) {
+  if (texUrl && !drawn) {
     style = { ...style, ...textureStyle(texUrl, background.textureMode, background.uvs) };
   }
 
@@ -918,12 +951,20 @@ const CanvasNode: React.FC<CanvasNodeProps> = ({ node, hidden }) => {
           <span className="ui-designer-canvas-text">{renderTextMarkup(labelText)}</span>
         ) : null
       ) : null}
-      {node.children.map(child => (
-        <CanvasNodeView
-          key={String(child.entity)}
-          node={child}
+      {badge ? <span className="ui-designer-canvas-component-badge">◈ {badge}</span> : null}
+      {drawn ? (
+        <RenderedContents
+          entity={drawn}
+          renderRef={renderNode}
         />
-      ))}
+      ) : (
+        node.children.map(child => (
+          <CanvasNodeView
+            key={String(child.entity)}
+            node={child}
+          />
+        ))
+      )}
       {showResizeHandles
         ? HANDLE_DIRS.map(dir => (
             <span
@@ -1102,6 +1143,26 @@ const CanvasComponentRefNode: React.FC<{ node: CodeUINode; hidden?: boolean }> =
   );
 };
 
+/** An element from a UI kit, drawn as the kit draws it. */
+const CanvasKitNode: React.FC<CanvasNodeProps> = ({ node, hidden }) => {
+  const { nodes } = useContext(KitPreviewContext);
+  const list = nodes[node.entity as unknown as number];
+  const drawn = useMemo((): RenderedEntity | undefined => {
+    if (!list || list.length === 0) return undefined;
+    // The usual case: one entity, which is then the element's own box.
+    if (list.length === 1 && !('ref' in list[0])) return list[0];
+    return { children: list };
+  }, [list]);
+  return (
+    <CanvasNode
+      node={node}
+      hidden={hidden}
+      drawn={drawn}
+      badge={drawn ? undefined : node.kit?.component}
+    />
+  );
+};
+
 const CanvasNodeView: React.FC<CanvasNodeProps> = ({ node }) => {
   const isNodeHidden = useAppSelector(
     state => !!getHiddenNodes(state)[node.entity as unknown as number],
@@ -1126,8 +1187,9 @@ const CanvasNodeView: React.FC<CanvasNodeProps> = ({ node }) => {
         hidden={isNodeHidden}
       />
     );
+  const View = cn.kit ? CanvasKitNode : CanvasNode;
   return (
-    <CanvasNode
+    <View
       node={node}
       hidden={isNodeHidden}
     />
@@ -1181,6 +1243,7 @@ const EmptyRootDropZone: React.FC = () => {
 const CanvasComponent: React.FC = () => {
   const tree = useUINodeTree();
   const { bindingSurface, emptyRoot, roots, filename } = useCodeState();
+  const kitPreview = useKitPreview();
   const resolveVar = useMemo(() => {
     const map = buildResolveMap(bindingSurface.variables);
     return (expr: string) => map[expr];
@@ -1425,7 +1488,11 @@ const CanvasComponent: React.FC = () => {
                         className="ui-designer-canvas-root"
                         style={{ ...rootStyle, zIndex: 901 }}
                       >
-                        {tree ? <CanvasNodeView node={tree} /> : null}
+                        {tree ? (
+                          <KitPreviewContext.Provider value={kitPreview}>
+                            <CanvasNodeView node={tree} />
+                          </KitPreviewContext.Provider>
+                        ) : null}
                       </div>
                     </>
                   )}

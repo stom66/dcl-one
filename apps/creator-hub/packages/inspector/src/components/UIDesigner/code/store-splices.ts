@@ -59,6 +59,8 @@ import {
   collectNodeLabels,
   findCodeLayoutParent,
   findCodeNode,
+  acceptsChildren,
+  guardChildren,
   guardElementWrite,
 } from './store-nodes';
 import {
@@ -105,11 +107,29 @@ export async function writeUiTransformFields(
 ): Promise<void> {
   const ast = astNodeFor(entityId) as Parameters<typeof setObjectFields>[0] | undefined;
   if (!ast || !guardElementWrite(entityId, opName)) return;
+  const own = ownSizeEdits(entityId, ast, fields);
   const interaction = interactionAstFor(entityId);
   const edits = interaction
-    ? setInteractionNested(interaction, 'base', 'uiTransform', fields)
-    : setObjectFields(ast, 'uiTransform', fields);
-  if (edits.length) await applySourceEdits(edits);
+    ? setInteractionNested(interaction, 'base', 'uiTransform', own.rest)
+    : setObjectFields(ast, 'uiTransform', own.rest);
+  if (edits.length || own.edits.length) await applySourceEdits([...own.edits, ...edits]);
+}
+
+/** A kit component's own `width` and `height` props win over its `uiTransform`: where it has them, a new size goes there. */
+function ownSizeEdits(
+  entityId: number,
+  ast: Parameters<typeof setAttribute>[0],
+  fields: Record<string, unknown>,
+): { edits: Edit[]; rest: Record<string, unknown> } {
+  const props = findCodeNode(state.parsed?.root, entityId)?.kit?.props ?? [];
+  const rest = { ...fields };
+  const edits: Edit[] = [];
+  for (const name of ['width', 'height']) {
+    if (rest[name] === undefined || !props.some(p => p.name === name)) continue;
+    edits.push(...setAttribute(ast, name, rest[name]));
+    delete rest[name];
+  }
+  return { edits, rest };
 }
 
 export function dropPinFields(
@@ -218,7 +238,11 @@ const freePositionFields = (pos: DropPoint = { top: 0, left: 0 }): string =>
   `positionType: 'absolute', position: { top: ${Math.round(pos.top)}, left: ${Math.round(pos.left)} }`;
 
 /** A parent lays its children out freely (absolute) when it has no flexDirection; a parent with a flexDirection flows its children (relative). */
-export const parentIsFree = (parent: { uiTransform?: unknown } | null | undefined): boolean =>
+export const parentIsFree = (
+  parent: { uiTransform?: unknown; kit?: unknown } | null | undefined,
+): boolean =>
+  // A kit's component lays out what is inside it by itself.
+  !parent?.kit &&
   (parent?.uiTransform as Record<string, unknown> | undefined)?.flexDirection === undefined;
 
 export function widgetJsx(
@@ -260,7 +284,7 @@ export async function spliceAddChildUnlocked(
   pos?: DropPoint,
 ): Promise<void> {
   const ast = astNodeFor(parentEntityId) as Parameters<typeof insertChild>[0] | undefined;
-  if (!ast || !guardElementWrite(parentEntityId, 'spliceAddChild')) return;
+  if (!ast || !guardChildren(parentEntityId, 'spliceAddChild')) return;
   if (!guardImportName(type)) return;
   const parent = findCodeNode(state.parsed?.root, parentEntityId);
   const jsx = widgetJsx(type, preset, true, parentIsFree(parent), pos);
@@ -286,7 +310,7 @@ export async function spliceAddWidgetUnlocked(
   const jsx = widgetJsx(type, preset, true, parentIsFree(parent));
   let edits: Edit[];
   if (dropType === 'inside') {
-    if (!guardElementWrite(anchorEntityId, 'spliceAddWidget')) return;
+    if (!guardChildren(anchorEntityId, 'spliceAddWidget')) return;
     edits = [...insertChild(ast, state.source, jsx)];
   } else {
     edits = [...insertSibling(ast, state.source, jsx, dropType)];
@@ -353,6 +377,7 @@ export async function spliceInsertComponentUnlocked(
   const ast = astNodeFor(parentEntityId) as Parameters<typeof insertChild>[0] | undefined;
   const filename = state.filename;
   if (!ast || !state.program || !filename) return;
+  if (!guardChildren(parentEntityId, 'spliceInsertComponent')) return;
   const { source } = state;
   const nested = await rendersFile(componentName, filename);
   // The check reads files: meanwhile the open one may have been reloaded, or another one opened.
@@ -536,6 +561,10 @@ export async function spliceMoveUnlocked(entityId: number, anchor: MoveAnchor): 
     }
     if (targetNode?.platformVariant) {
       console.warn('[code-mode] cannot nest children inside a platform variant');
+      return;
+    }
+    if (targetNode && !acceptsChildren(targetNode)) {
+      console.warn(`[code-mode] <${targetNode.name} /> takes no elements inside it`);
       return;
     }
   }
