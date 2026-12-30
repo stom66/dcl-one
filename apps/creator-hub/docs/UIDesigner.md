@@ -118,7 +118,9 @@ Never add a member to an already-released `inspector::UIState` version in `versi
 The GUIs list shows two kinds of entry (`LeftPanel/CodeRootsList.tsx`):
 
 - **Roots**: `src/ui/<Name>.tsx`, a component-named file directly in `src/ui/`. The editor owns their lifecycle: create, rename, delete, top-level toggle, and the generated `src/ui/index.tsx` that wires them (`refreshRoots`, `code/store-core.ts`).
-- **UI files**: every other `src/**/*.tsx` that imports `@dcl/sdk/react-ecs` or `@dcl/react-ecs`, such as `src/ui.tsx`, `src/client/ui/Hud.tsx` or `src/ui/widgets/card.tsx` (`refreshUiFiles`, `code/ui-files.ts`). They are listed by their path below `src/` and kept in `CodeState.uiFiles`, apart from `roots`, so nothing that treats a root as a nestable, aggregator-wired component sees them.
+- **UI files**: every other `src/**/*.tsx` that imports `@dcl/sdk/react-ecs` or `@dcl/react-ecs`, such as `src/ui.tsx`, `src/client/ui/Hud.tsx` or `src/ui/widgets/card.tsx` (`refreshUiFiles`, `code/ui-files.ts`). They are kept in `CodeState.uiFiles`, apart from `roots`, so nothing that treats a root as a nestable, aggregator-wired component sees them.
+
+Once the scene has a UI file, both kinds are listed in their folders (`LeftPanel/file-tree.ts`); folders that only hold another folder share its row. A scene with nothing but roots keeps the plain list. The search box matches a UI file's whole path below `src/`.
 
 A UI file opens like a root and is spliced in place, but the editor never wires, renames or deletes it, and it has no top-level toggle or Scene Inset: the scene's own code calls `setUiRenderer` for it. The canvas shows the first top-level function that returns JSX, the parser's rule when it is given no component name.
 

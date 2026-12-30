@@ -9,7 +9,12 @@ const mocks = vi.hoisted(() => ({
   selectRootFile: vi.fn(),
   renameRoot: vi.fn(),
   roots: [] as { name: string; filename: string; topLevel: boolean }[],
-  uiFiles: [] as { filename: string; label: string; editable: boolean; reason?: string }[],
+  uiFiles: [] as {
+    filename: string;
+    label: string;
+    editable: boolean;
+    reason?: string;
+  }[],
   uiFilesTruncated: false,
   filename: null as string | null,
 }));
@@ -138,15 +143,31 @@ describe('when the scene has react-ecs files outside the managed roots', () => {
     ];
   });
 
-  it('should list them after the roots, by their path below src', () => {
+  it('should list everything in its folders', () => {
     render(<CodeRootsList />);
 
-    expect(rowNames()).toEqual(['MainUI', 'Hud', 'Card', 'client/ui/Hud.tsx', 'ui.tsx']);
+    expect(rowNames()).toEqual([
+      'src',
+      'client/ui',
+      'Hud.tsx',
+      'ui',
+      'Card',
+      'Hud',
+      'MainUI',
+      'ui.tsx',
+    ]);
+  });
+
+  it('should hide what is in a folder when it is closed', () => {
+    render(<CodeRootsList />);
+    fireEvent.click(screen.getByTitle('src/client/ui'));
+
+    expect(rowNames()).toEqual(['src', 'client/ui', 'ui', 'Card', 'Hud', 'MainUI', 'ui.tsx']);
   });
 
   it('should open one the editor can edit', () => {
     render(<CodeRootsList />);
-    fireEvent.click(rowFor('client/ui/Hud.tsx'));
+    fireEvent.click(rowFor('Hud.tsx'));
 
     expect(mocks.selectRootFile).toHaveBeenCalledWith('src/client/ui/Hud.tsx');
   });
@@ -154,7 +175,7 @@ describe('when the scene has react-ecs files outside the managed roots', () => {
   it('should offer no rename, delete or top-level action on them', () => {
     render(<CodeRootsList />);
 
-    expect(rowFor('client/ui/Hud.tsx').querySelector('button')).toBeNull();
+    expect(rowFor('Hud.tsx').querySelector('button')).toBeNull();
   });
 
   it('should gray out one the editor cannot open, and say why', () => {
@@ -196,6 +217,6 @@ describe('when the scene has react-ecs files outside the managed roots', () => {
   it('should filter them by path', () => {
     render(<CodeRootsList filter="client" />);
 
-    expect(rowNames()).toEqual(['client/ui/Hud.tsx']);
+    expect(rowNames()).toEqual(['src/client/ui', 'Hud.tsx']);
   });
 });
