@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useDrag } from 'react-dnd';
+import { IoCodeSlashOutline } from 'react-icons/io5';
 import { EditorNodeTypeGuiroot, GeneralWarning } from '@dcl/one-ui';
+import { getSceneClient } from '../../../lib/rpc/scene';
 import { cx } from '../../../lib/utils/cx';
 import { Alert } from '../../ui';
 
@@ -167,6 +169,28 @@ const RootRow: React.FC<{
   );
 };
 
+const OpenInCodeEditor: React.FC<{ file: UiFile }> = ({ file }) => {
+  const client = getSceneClient();
+  if (!client) return null;
+  return (
+    <div className="ui-designer-code-root-actions">
+      <button
+        type="button"
+        className="ui-designer-icon-btn ui-designer-compact"
+        title="Open in code editor"
+        aria-label={`Open ${file.label} in code editor`}
+        onClick={e => {
+          e.stopPropagation();
+          void client.openFile(file.filename).catch(console.error);
+        }}
+        onKeyDown={e => e.stopPropagation()}
+      >
+        <IoCodeSlashOutline aria-hidden />
+      </button>
+    </div>
+  );
+};
+
 /** A react-ecs file outside the managed roots: opened and edited in place, never wired, renamed or deleted from here. One the editor can't open is listed grayed out with the reason. */
 const UiFileRow: React.FC<{ file: UiFile; active: boolean; onSelect: () => void }> = ({
   file,
@@ -195,6 +219,7 @@ const UiFileRow: React.FC<{ file: UiFile; active: boolean; onSelect: () => void 
       aria-hidden
     />
     <span className="ui-designer-code-root-name">{file.label}</span>
+    <OpenInCodeEditor file={file} />
     {file.editable ? null : (
       <span className="ui-designer-ui-file-warning">
         <GeneralWarning

@@ -147,3 +147,13 @@
   font-size: 11px;
   line-height: 1.4;
 }
+
+/* Takes no room until it shows, so that it doesn't shorten the name. */
+.ui-designer-ui-file-row .ui-designer-code-root-actions {
+  display: none;
+}
+
+.ui-designer-ui-file-row:hover .ui-designer-code-root-actions,
+.ui-designer-ui-file-row:focus-within .ui-designer-code-root-actions {
+  display: flex;
+}

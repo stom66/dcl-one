@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   toggleTopLevel: vi.fn(),
   selectRootFile: vi.fn(),
   renameRoot: vi.fn(),
+  openFile: vi.fn(async () => undefined),
   roots: [] as { name: string; filename: string; topLevel: boolean }[],
   uiFiles: [] as { filename: string; label: string; editable: boolean; reason?: string }[],
   uiFilesTruncated: false,
@@ -29,6 +30,9 @@ vi.mock('../code/store', () => ({
   }),
 }));
 
+vi.mock('../../../lib/rpc/scene', () => ({
+  getSceneClient: () => ({ openFile: mocks.openFile }),
+}));
 vi.mock('react-dnd', () => ({ useDrag: () => [{ isDragging: false }, () => {}] }));
 vi.mock('../../../redux/hooks', () => ({
   useAppDispatch: () => vi.fn(),
@@ -56,6 +60,7 @@ beforeEach(() => {
   mocks.removeRoot.mockClear();
   mocks.toggleTopLevel.mockClear();
   mocks.selectRootFile.mockClear();
+  mocks.openFile.mockClear();
   mocks.uiFiles = [];
   mocks.uiFilesTruncated = false;
   mocks.roots = [root('MainUI'), root('Hud'), root('Card', false)];
@@ -144,6 +149,14 @@ describe('when the scene has react-ecs files outside the managed roots', () => {
     expect(rowNames()).toEqual(['MainUI', 'Hud', 'Card', 'client/ui/Hud.tsx', 'ui.tsx']);
   });
 
+  it('should open any of them in the code editor', () => {
+    render(<CodeRootsList />);
+    fireEvent.click(screen.getByLabelText('Open ui.tsx in code editor'));
+
+    expect(mocks.openFile).toHaveBeenCalledWith('src/ui.tsx');
+    expect(mocks.selectRootFile).not.toHaveBeenCalled();
+  });
+
   it('should open one the editor can edit', () => {
     render(<CodeRootsList />);
     fireEvent.click(rowFor('client/ui/Hud.tsx'));
@@ -154,7 +167,8 @@ describe('when the scene has react-ecs files outside the managed roots', () => {
   it('should offer no rename, delete or top-level action on them', () => {
     render(<CodeRootsList />);
 
-    expect(rowFor('client/ui/Hud.tsx').querySelector('button')).toBeNull();
+    expect(rowFor('client/ui/Hud.tsx').querySelectorAll('button')).toHaveLength(1);
+    expect(screen.queryByLabelText('Delete client/ui/Hud.tsx')).toBeNull();
   });
 
   it('should gray out one the editor cannot open, and say why', () => {
