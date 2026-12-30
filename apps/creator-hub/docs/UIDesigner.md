@@ -146,7 +146,7 @@ When `src/ui.tsx` goes away, or appears, the aggregator is regenerated in the ot
 
 ## UI kits
 
-A UI kit is an npm package of react-ecs components, such as DUCK (`@stom66/dcl-ui-component-kit`). The editor draws a kit's components, edits their props, and offers them in the palette with the kit's example layouts. Nothing in the editor is specific to DUCK but the name of a DUCK from before it had a manifest (`DUCK_KIT`).
+A UI kit is an npm package of react-ecs components, such as DUCK (`@stom66/dcl-ui-component-kit`). The editor draws a kit's components, edits their props, and offers them in the palette with the kit's example layouts. Nothing in the editor is specific to DUCK but the package its "Add DUCK" card installs (`DUCK_KIT`).
 
 ### The manifest
 

@@ -421,4 +421,37 @@ describe('SceneRpcServer update_sdk', () => {
       expect(npm.install).toHaveBeenCalledTimes(1);
     });
   });
+
+  describe('when the inspector asks for the UI kit', () => {
+    let inspector: RPC<any, any, any>;
+
+    beforeEach(() => {
+      const host = new InMemoryTransport();
+      const iframe = new InMemoryTransport();
+      host.connect(iframe);
+      iframe.connect(host);
+      store.dispatch(
+        workspaceActions.createProject.fulfilled(PROJECT, 'request-id', undefined as never),
+      );
+      new SceneRpcServer(host, PROJECT);
+      inspector = new RPC('SceneRpcOutbound', iframe);
+      vi.mocked(npm.install).mockClear();
+    });
+
+    it('should install that package only, whatever the request names', async () => {
+      const result = await inspector.request('install_ui_kit', { packages: ['evil'] });
+
+      expect(result).toEqual({ ok: true });
+      expect(npm.install).toHaveBeenCalledTimes(1);
+      expect(npm.install).toHaveBeenCalledWith(PROJECT.path, [
+        '@stom66/dcl-ui-component-kit@latest',
+      ]);
+    });
+
+    it('should say when the install failed', async () => {
+      vi.mocked(npm.install).mockRejectedValueOnce(new Error('offline'));
+
+      expect(await inspector.request('install_ui_kit', {})).toEqual({ ok: false });
+    });
+  });
 });

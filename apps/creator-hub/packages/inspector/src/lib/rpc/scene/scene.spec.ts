@@ -74,6 +74,15 @@ describe('SceneClient RPC', () => {
     });
   });
 
+  describe('when using the installUiKit method', () => {
+    it('should send the install_ui_kit request and return whether it worked', async () => {
+      const spy = vi.spyOn(client, 'request').mockResolvedValueOnce({ ok: true });
+      expect(await client.installUiKit()).toEqual({ ok: true });
+      expect(spy).toHaveBeenCalledWith('install_ui_kit', expect.anything());
+      spy.mockRestore();
+    });
+  });
+
   describe('when using the getFeatureFlags method', () => {
     it('should send the get_feature_flags request and return the flags', async () => {
       const spy = vi

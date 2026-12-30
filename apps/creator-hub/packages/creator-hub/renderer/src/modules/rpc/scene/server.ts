@@ -29,6 +29,9 @@ type NotificationRequest = {
   description?: string;
 };
 
+/** DUCK, the UI kit the 2D editor offers. */
+const UI_KIT_PACKAGE = '@stom66/dcl-ui-component-kit';
+
 export enum Method {
   OPEN_FILE = 'open_file',
   OPEN_PROJECT_FILE = 'open_project_file',
@@ -39,6 +42,7 @@ export enum Method {
   BROADCAST_MOBILE_DEBUG_COMMAND = 'broadcast_mobile_debug_command',
   GET_FEATURE_FLAGS = 'get_feature_flags',
   UPDATE_SDK = 'update_sdk',
+  INSTALL_UI_KIT = 'install_ui_kit',
   GET_SDK_VERSION = 'get_sdk_version',
   SET_UI_DESIGNER_MODE = 'set_ui_designer_mode',
   OPTIMIZE_SCENE = 'optimize_scene',
@@ -66,6 +70,7 @@ export type Params = {
   [Method.BROADCAST_MOBILE_DEBUG_COMMAND]: { cmd: string; args: Record<string, unknown> };
   [Method.GET_FEATURE_FLAGS]: Record<string, never>;
   [Method.UPDATE_SDK]: Record<string, never>;
+  [Method.INSTALL_UI_KIT]: Record<string, never>;
   [Method.GET_SDK_VERSION]: Record<string, never>;
   [Method.SET_UI_DESIGNER_MODE]: { open: boolean };
   [Method.OPTIMIZE_SCENE]: Record<string, never>;
@@ -96,6 +101,7 @@ export type Result = {
   };
   [Method.GET_FEATURE_FLAGS]: { flags: Record<string, boolean> };
   [Method.UPDATE_SDK]: { ok: boolean };
+  [Method.INSTALL_UI_KIT]: { ok: boolean };
   [Method.GET_SDK_VERSION]: { version: string | null };
   [Method.SET_UI_DESIGNER_MODE]: void;
   [Method.OPTIMIZE_SCENE]: void;
@@ -291,6 +297,25 @@ export class SceneRpcServer extends RPC<Method, Params, Result> {
         return { ok: true };
       } catch (error) {
         console.error('[SceneRpc] Failed to update the scene SDK', error);
+        return { ok: false };
+      }
+    });
+
+    // The package is named here, not in the request: scene code shares the page with the inspector,
+    // and must not get to install packages of its choice.
+    this.handle('install_ui_kit', async () => {
+      const state = store.getState();
+      if (state.editor.isInstallingProject) return { ok: false };
+      const { path } = state.editor.project ?? project;
+      try {
+        await store
+          .dispatch(
+            workspaceActions.installProject({ path, packages: [`${UI_KIT_PACKAGE}@latest`] }),
+          )
+          .unwrap();
+        return { ok: true };
+      } catch (error) {
+        console.error('[SceneRpc] Failed to install the UI kit', error);
         return { ok: false };
       }
     });

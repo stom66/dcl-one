@@ -80,7 +80,7 @@ const open = async (source: string) => {
 beforeEach(async () => {
   storage = createInMemoryStorage();
   setStorage(storage);
-  set({ kits: [] });
+  set({ kits: [], kitsKnown: false });
   await write('package.json', JSON.stringify({ dependencies: { [KIT]: '1' } }));
   await write(`node_modules/${KIT}/package.json`, '{"version":"1.0.0","dclUiKit":"ui-kit.json"}');
   await write(`node_modules/${KIT}/ui-kit.json`, JSON.stringify(MANIFEST));

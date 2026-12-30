@@ -14,6 +14,7 @@ enum Method {
   BROADCAST_MOBILE_DEBUG_COMMAND = 'broadcast_mobile_debug_command',
   GET_FEATURE_FLAGS = 'get_feature_flags',
   UPDATE_SDK = 'update_sdk',
+  INSTALL_UI_KIT = 'install_ui_kit',
   GET_SDK_VERSION = 'get_sdk_version',
   SET_UI_DESIGNER_MODE = 'set_ui_designer_mode',
   OPTIMIZE_SCENE = 'optimize_scene',
@@ -41,6 +42,7 @@ type Params = {
   [Method.BROADCAST_MOBILE_DEBUG_COMMAND]: { cmd: string; args: Record<string, unknown> };
   [Method.GET_FEATURE_FLAGS]: Record<string, never>;
   [Method.UPDATE_SDK]: Record<string, never>;
+  [Method.INSTALL_UI_KIT]: Record<string, never>;
   [Method.GET_SDK_VERSION]: Record<string, never>;
   [Method.SET_UI_DESIGNER_MODE]: { open: boolean };
   [Method.OPTIMIZE_SCENE]: Record<string, never>;
@@ -107,6 +109,7 @@ type Result = {
   };
   [Method.GET_FEATURE_FLAGS]: { flags: Record<string, boolean> };
   [Method.UPDATE_SDK]: { ok: boolean };
+  [Method.INSTALL_UI_KIT]: { ok: boolean };
   [Method.GET_SDK_VERSION]: { version: string | null };
   [Method.SET_UI_DESIGNER_MODE]: void;
   [Method.OPTIMIZE_SCENE]: void;
@@ -174,6 +177,11 @@ export class SceneClient extends RPC<Method, Params, Result> {
 
   updateSdk = () => {
     return this.request('update_sdk', {});
+  };
+
+  /** Install the DUCK UI kit in the scene. */
+  installUiKit = () => {
+    return this.request('install_ui_kit', {});
   };
 
   /**

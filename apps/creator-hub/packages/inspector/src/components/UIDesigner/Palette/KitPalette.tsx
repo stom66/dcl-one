@@ -1,15 +1,18 @@
 import React, { useState } from 'react';
 import { useDrag } from 'react-dnd';
-import { IoCubeOutline, IoGridOutline } from 'react-icons/io5';
+import { IoCubeOutline, IoDownloadOutline, IoGridOutline } from 'react-icons/io5';
 
+import { getSceneClient } from '../../../lib/rpc/scene';
 import { cx } from '../../../lib/utils/cx';
 import {
   createRootFromLayout,
+  refreshUiKits,
   type UiKit,
   type UiKitComponent,
   type UiKitLayout,
   useCodeState,
 } from '../code/store';
+import { DUCK_KIT } from '../code/ui-kits';
 import { UI_DESIGNER_DND_TYPE, type UIDesignerDragItem } from '../shared/dnd';
 
 const KitCard: React.FC<{
@@ -88,12 +91,50 @@ const Section: React.FC<{ title: string; children: React.ReactNode }> = ({ title
   </section>
 );
 
+const InstallCard: React.FC = () => {
+  const [state, setState] = useState<'idle' | 'busy' | 'failed'>('idle');
+  const client = getSceneClient();
+  if (!client) return null;
+  const install = async () => {
+    setState('busy');
+    try {
+      const { ok } = await client.installUiKit();
+      if (ok) await refreshUiKits();
+      setState(ok ? 'idle' : 'failed');
+    } catch {
+      setState('failed');
+    }
+  };
+  return (
+    <Section title="DUCK">
+      <button
+        type="button"
+        className="ui-designer-palette-card ui-designer-palette-layout"
+        disabled={state === 'busy'}
+        title={
+          state === 'failed'
+            ? `Couldn’t install ${DUCK_KIT}. Click to try again.`
+            : `Install ${DUCK_KIT} in this scene: ready-made buttons, bars, windows and layouts`
+        }
+        onClick={() => void install()}
+      >
+        <span className="ui-designer-palette-icon">
+          <IoDownloadOutline />
+        </span>
+        <span className="ui-designer-palette-label">
+          {state === 'busy' ? 'Installing…' : state === 'failed' ? 'Try again' : 'Add DUCK'}
+        </span>
+      </button>
+    </Section>
+  );
+};
+
 /** The palette's part for UI kits: each kit's components by category, then its layouts. */
 export const KitPalette: React.FC<{ enabled: boolean; disabledTitle: string }> = ({
   enabled,
   disabledTitle,
 }) => {
-  const { kits } = useCodeState();
+  const { kits, kitsKnown } = useCodeState();
   return (
     <>
       {kits.map(kit => (
@@ -129,6 +170,7 @@ export const KitPalette: React.FC<{ enabled: boolean; disabledTitle: string }> =
           ))}
         </React.Fragment>
       ))}
+      {!kitsKnown || kits.some(k => k.module === DUCK_KIT) ? null : <InstallCard />}
     </>
   );
 };

@@ -74,7 +74,7 @@ export interface UiKit {
   setup?: string;
 }
 
-/** Known by name, for its versions from before it had a manifest. */
+/** The kit the palette offers to install. */
 export const DUCK_KIT = '@stom66/dcl-ui-component-kit';
 
 const str = (v: unknown): string | undefined => (typeof v === 'string' && v ? v : undefined);

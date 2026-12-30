@@ -76,6 +76,8 @@ export interface CodeState {
   componentTrees: Record<string, ResolvedComponent | null>;
   /** The UI kits the scene has installed. */
   kits: UiKit[];
+  /** The scene has been searched for kits. */
+  kitsKnown: boolean;
   bindingSurface: BindingSurface;
   actions: CodeAction[];
   program: unknown;
@@ -95,6 +97,7 @@ export let state: CodeState = {
   uiFilesTruncated: false,
   componentTrees: {},
   kits: [],
+  kitsKnown: false,
   bindingSurface: { variables: [], actions: [] },
   actions: [],
   program: undefined,

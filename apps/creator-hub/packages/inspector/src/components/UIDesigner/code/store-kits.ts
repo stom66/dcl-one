@@ -15,8 +15,11 @@ export async function refreshUiKits(): Promise<void> {
   const storage = getStorage();
   if (!storage) return;
   const kits = await discoverUiKits(storage);
-  if (uiKitsKey(kits) === uiKitsKey(state.kits)) return;
-  set({ kits });
+  if (uiKitsKey(kits) === uiKitsKey(state.kits)) {
+    if (!state.kitsKnown) set({ kitsKnown: true });
+    return;
+  }
+  set({ kits, kitsKnown: true });
   if (state.filename && state.source && !state.error) {
     await loadAndParse(state.filename, state.source, { persist: false });
   }
