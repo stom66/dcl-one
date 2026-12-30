@@ -1,0 +1,57 @@
+.ui-designer-file-preview-bar {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  z-index: 5;
+  max-width: calc(100% - 24px);
+  padding: 8px 12px;
+  border: 1px solid var(--ui-designer-control-border);
+  border-radius: 6px;
+  background: #24262c;
+  color: var(--ui-designer-text);
+  font-size: 12px;
+  transform: translateX(-50%);
+}
+
+.ui-designer-file-preview-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  white-space: nowrap;
+}
+
+.ui-designer-file-preview-name {
+  font-weight: 600;
+}
+
+.ui-designer-file-preview-note {
+  color: var(--ui-designer-text-muted);
+}
+
+.ui-designer-file-preview-message {
+  margin: 8px 0 0;
+  max-height: 120px;
+  overflow: auto;
+  white-space: pre-wrap;
+}
+
+.ui-designer-file-preview-refresh {
+  padding: 4px 10px;
+  border: 1px solid var(--ui-designer-control-border);
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.ui-designer-file-preview-refresh:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.ui-designer-canvas-preview {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  pointer-events: none;
+}

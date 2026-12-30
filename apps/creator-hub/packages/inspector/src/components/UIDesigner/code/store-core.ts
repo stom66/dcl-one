@@ -6,6 +6,7 @@ import { getStorage } from '../../../lib/data-layer/client/storage';
 import type { Storage } from '../../../lib/logic/storage/types';
 import { store as reduxStore } from '../../../redux/store';
 import {
+  getPlatform,
   getSelectedNodes,
   remapNodeIds,
   resetNodeState,
@@ -46,7 +47,14 @@ import {
 import { formatUiSource } from './formatting';
 import { codeToUINodes, findComponentIdSpan, findComponentName } from './parse-adapter';
 import { toComponentName, uniqueFileName } from './root-naming';
-import { refreshUiKits } from './store-kits';
+import {
+  closeFilePreview,
+  isPreviewPicked,
+  previewToken,
+  type FilePreview,
+  refreshFilePreview,
+  refreshUiKits,
+} from './store-kits';
 import { importsModule, type UiKit } from './ui-kits';
 import type { CodeUINode, ParsedUI } from './types';
 import { discoverUiFiles, type UiFile, uiFilesKey } from './ui-files';
@@ -76,6 +84,8 @@ export interface CodeState {
   componentTrees: Record<string, ResolvedComponent | null>;
   /** The UI kits the scene has installed. */
   kits: UiKit[];
+  /** Set while the canvas shows a file by running it, instead of the open file. */
+  preview: FilePreview | null;
   bindingSurface: BindingSurface;
   actions: CodeAction[];
   program: unknown;
@@ -95,6 +105,7 @@ export let state: CodeState = {
   uiFilesTruncated: false,
   componentTrees: {},
   kits: [],
+  preview: null,
   bindingSurface: { variables: [], actions: [] },
   actions: [],
   program: undefined,
@@ -403,7 +414,7 @@ export function reanchorNodeState(prev: ParsedUI | null, next: ParsedUI | null):
 const kitModules = () => state.kits.map(k => k.module);
 
 /** What `state` holds for a file whose source has no parse: nothing of the file open before it, whose nodes would place edits by the wrong offsets. */
-const UNPARSED = {
+export const UNPARSED = {
   parsed: null,
   program: undefined,
   bindingSurface: { variables: [], actions: [] },
@@ -419,6 +430,11 @@ export async function loadAndParse(
   source: string,
   opts: { persist?: boolean } = {},
 ): Promise<void> {
+  if (isPreviewPicked()) {
+    closeFilePreview();
+    set({ preview: null });
+  }
+  const token = previewToken();
   const parser = getCodeParser();
   if (!parser) {
     set({
@@ -432,6 +448,11 @@ export async function loadAndParse(
   set({ parsing: true });
   try {
     const result = await parser.parse(filename, source);
+    // A preview was picked meanwhile: it took the canvas.
+    if (token !== previewToken() && opts.persist === false) {
+      set({ parsing: false });
+      return;
+    }
     if (result.errors && result.errors.length > 0) {
       if (opts.persist === false) {
         lastComments = [];
@@ -887,8 +908,9 @@ export async function createRootUnlocked(desiredName?: string): Promise<string> 
 }
 
 export async function selectRootFile(filename: string): Promise<void> {
+  const token = previewToken();
   const source = await readFromDisk(filename);
-  if (!source) return;
+  if (!source || token !== previewToken()) return;
   // The file was changed elsewhere: an undo would write an older text over that change.
   if (ownText.get(filename) !== source) clearHistory(filename);
   await loadAndParse(filename, source, { persist: false });
@@ -1050,6 +1072,7 @@ export async function pollDisk(): Promise<void> {
         await loadAndParse(file, disk, { persist: false });
       }
     }
+    await refreshFilePreview(getPlatform(reduxStore.getState()));
     const prev = rootsKey(state.roots);
     const roots = await refreshRoots();
     if (rootsKey(roots) !== prev) await regenerateAggregator(roots);
@@ -1094,7 +1117,8 @@ export function bootstrapCodeMode(): void {
     const uiFiles = await refreshUiFiles();
     const first = uiFiles.find(f => f.editable);
     // The scan takes a while: a GUI made or picked meanwhile keeps the canvas.
-    if (first && state.roots.length === 0 && !state.filename) await selectRootFile(first.filename);
+    if (first && state.roots.length === 0 && !state.filename && !isPreviewPicked())
+      await selectRootFile(first.filename);
     startWatching();
   })();
 }

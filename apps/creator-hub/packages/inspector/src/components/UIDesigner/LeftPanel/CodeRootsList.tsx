@@ -5,7 +5,12 @@ import { cx } from '../../../lib/utils/cx';
 import { Alert } from '../../ui';
 
 import { useAppDispatch, useAppSelector } from '../../../redux/hooks';
-import { getMobileHudSelected, selectMobileHud, selectNode } from '../../../redux/ui-designer';
+import {
+  getMobileHudSelected,
+  getPlatform,
+  selectMobileHud,
+  selectNode,
+} from '../../../redux/ui-designer';
 import { UI_DESIGNER_DND_TYPE, type UIDesignerDragItem } from '../shared/dnd';
 import { MobileHudIcon } from '../shared/widget-icons';
 import { EyeIcon, EyeOffIcon, TrashIcon } from '../icons';
@@ -17,7 +22,10 @@ import {
   selectRootFile,
   toggleTopLevel,
   useCodeState,
+  canPreview,
+  openFilePreview,
 } from '../code/store';
+import { REASON_NO_COMPONENT } from '../code/ui-files';
 import { loadMobileHudConfig, removeMobileHud } from '../MobileHud/mobile-hud-store';
 
 import './CodeRootsList.css';
@@ -167,35 +175,48 @@ const RootRow: React.FC<{
   );
 };
 
-/** A react-ecs file outside the managed roots: opened and edited in place, never wired, renamed or deleted from here. One the editor can't open is listed grayed out with the reason. */
-const UiFileRow: React.FC<{ file: UiFile; active: boolean; onSelect: () => void }> = ({
-  file,
-  active,
-  onSelect,
-}) => (
+/** Whether a file opens as a preview: its layouts are drawn by running it. */
+const isPreviewable = (file: UiFile): boolean =>
+  canPreview() && (file.layer === true || file.reason === REASON_NO_COMPONENT);
+
+/** A react-ecs file outside the managed roots: opened and edited in place, never wired, renamed or deleted from here. One the editor can't open is listed grayed out with the reason, unless it can at least be previewed. */
+const UiFileRow: React.FC<{
+  file: UiFile;
+  active: boolean;
+  previewable: boolean;
+  onSelect: () => void;
+}> = ({ file, active, previewable, onSelect }) => (
   <div
     className={cx('ui-designer-code-root-row', 'ui-designer-ui-file-row', {
       'is-active': active,
-      'is-unsupported': !file.editable,
+      'is-unsupported': !file.editable && !previewable,
     })}
     role="button"
     tabIndex={0}
     aria-current={active}
-    aria-disabled={!file.editable}
-    onClick={file.editable ? onSelect : undefined}
+    aria-disabled={!file.editable && !previewable}
+    onClick={file.editable || previewable ? onSelect : undefined}
     onKeyDown={e => {
-      if (!file.editable || (e.key !== 'Enter' && e.key !== ' ')) return;
+      if (!(file.editable || previewable) || (e.key !== 'Enter' && e.key !== ' ')) return;
       e.preventDefault();
       onSelect();
     }}
-    title={file.editable ? file.filename : `${file.filename}: ${file.reason}`}
+    title={
+      previewable
+        ? `${file.filename}: opens as a preview`
+        : file.editable
+          ? file.filename
+          : `${file.filename}: ${file.reason}`
+    }
   >
     <EditorNodeTypeGuiroot
       size={14}
       aria-hidden
     />
     <span className="ui-designer-code-root-name">{file.label}</span>
-    {file.editable ? null : (
+    {previewable ? (
+      <span className="ui-designer-ui-file-preview">Preview</span>
+    ) : file.editable ? null : (
       <span className="ui-designer-ui-file-warning">
         <GeneralWarning
           size={14}
@@ -207,9 +228,10 @@ const UiFileRow: React.FC<{ file: UiFile; active: boolean; onSelect: () => void 
   </div>
 );
 
-/** Code-mode GUIs list: the managed roots under src/ui/, then every other react-ecs file under src/. Selecting an entry loads its file as the active source the canvas edits. */
+/** Code-mode GUIs list: the managed roots under src/ui/, then every other react-ecs file under src/. Selecting an entry loads its file as the active source the canvas edits, or previews it. */
 export const CodeRootsList: React.FC<{ filter?: string }> = ({ filter = '' }) => {
-  const { roots, uiFiles, uiFilesTruncated, filename, parsed, error } = useCodeState();
+  const { roots, uiFiles, uiFilesTruncated, filename, parsed, error, preview } = useCodeState();
+  const platform = useAppSelector(getPlatform);
   const dispatch = useAppDispatch();
   const mobileHudSelected = useAppSelector(getMobileHudSelected);
 
@@ -256,6 +278,18 @@ export const CodeRootsList: React.FC<{ filter?: string }> = ({ filter = '' }) =>
     [filename, parsed, dispatch],
   );
 
+  const handleSelectFile = useCallback(
+    (file: UiFile) => {
+      if (!isPreviewable(file)) {
+        handleSelect(file);
+        return;
+      }
+      dispatch(selectNode({ node: null }));
+      if (preview?.filename !== file.filename) void openFilePreview(file.filename, platform);
+    },
+    [handleSelect, dispatch, platform, preview?.filename],
+  );
+
   const handleRemove = useCallback((e: React.MouseEvent, root: CodeRoot) => {
     e.stopPropagation();
     void removeRoot(root.filename);
@@ -293,8 +327,9 @@ export const CodeRootsList: React.FC<{ filter?: string }> = ({ filter = '' }) =>
           <UiFileRow
             key={file.filename}
             file={file}
-            active={!mobileHudSelected && file.filename === filename}
-            onSelect={() => handleSelect(file)}
+            active={!mobileHudSelected && file.filename === (preview?.filename ?? filename)}
+            previewable={isPreviewable(file)}
+            onSelect={() => handleSelectFile(file)}
           />
         ))}
         {uiFilesTruncated ? (

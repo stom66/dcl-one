@@ -8,7 +8,8 @@ export {
 } from './store-core';
 export type { CodeRoot, CodeState, ResolvedComponent } from './store-core';
 export type { UiFile } from './ui-files';
-export { canPreview, refreshUiKits } from './store-kits';
+export { canPreview, openFilePreview, refreshUiKits } from './store-kits';
+export type { FilePreview } from './store-kits';
 export type { UiKit, UiKitComponent, UiKitLayout, UiKitProp } from './ui-kits';
 export {
   acceptsChildren,

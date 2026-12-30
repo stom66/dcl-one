@@ -1,6 +1,8 @@
 import type {
   PreviewChild,
   PreviewElement,
+  PreviewFileRequest,
+  PreviewFileResult,
   PreviewNodesRequest,
   PreviewNodesResult,
   PreviewPlatform,
@@ -11,6 +13,7 @@ import type {
 export interface PreviewHarness {
   load(code: string, platform: PreviewPlatform): Promise<void>;
   renderNodes(request: PreviewNodesRequest): Promise<PreviewNodesResult>;
+  renderFile(request: PreviewFileRequest): Promise<PreviewFileResult>;
 }
 
 /**
@@ -298,5 +301,102 @@ export function createPreviewHarness(host: any): PreviewHarness {
     return { nodes, errors };
   };
 
-  return { load, renderNodes };
+  const readTree = (first: any): RenderedChild[] => {
+    const out: RenderedChild[] = [];
+    for (let fiber = first; fiber; fiber = fiber.sibling) {
+      if (fiber.tag === HOST) {
+        const entity = entityOf(fiber);
+        entity.children = readTree(fiber.child);
+        out.push(entity);
+      } else {
+        out.push(...readTree(fiber.child));
+      }
+    }
+    return out;
+  };
+
+  const YGD_NONE = 1;
+  const drawsSomething = (tree: RenderedChild[]): boolean =>
+    tree.some(c => {
+      if ('ref' in c || c.uiTransform?.display === YGD_NONE) return false;
+      return !!c.uiText || !!c.uiBackground || !!c.uiInput || drawsSomething(c.children);
+    });
+
+  const renderFile = async (request: PreviewFileRequest): Promise<PreviewFileResult> => {
+    const { React, file, reactEcs, kits } = modules;
+    const isLayer = (v: any) => !!v && typeof v === 'object' && typeof v.render === 'function';
+    const isLayerClass = (v: any) =>
+      typeof v === 'function' && typeof v.prototype?.render === 'function';
+    const names = Object.keys(file ?? {}).filter(name => {
+      const value = file[name];
+      if (isLayer(value) || isLayerClass(value)) return true;
+      return typeof value === 'function' && /^[A-Z]/.test(name) && value.length <= 1;
+    });
+    // `default` is usually one of the named exports again.
+    const exports = names.filter(
+      n => n !== 'default' || !names.some(m => m !== n && file[m] === file[n]),
+    );
+
+    const centred = (layer: any, content: any) => {
+      const zones = (Object.values(kits) as any[]).map(k => k.ZoneType?.Default);
+      if (layer.zone === undefined || !zones.includes(layer.zone)) return content;
+      return React.createElement(
+        reactEcs.UiEntity,
+        {
+          uiTransform: {
+            width: '100%',
+            height: '100%',
+            positionType: 'absolute',
+            position: { top: 0, left: 0 },
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+          },
+        },
+        content,
+      );
+    };
+    const quietly = (fn: () => void) => {
+      try {
+        fn();
+      } catch {
+        return;
+      }
+    };
+    const drawExport = async (name: string): Promise<RenderedChild[]> => {
+      const value = file[name];
+      if (!isLayer(value) && !isLayerClass(value)) {
+        return readTree(await draw(() => React.createElement(value, {})));
+      }
+      const layer = isLayer(value) ? value : new value();
+      quietly(() => layer.visibility?.show?.(0));
+      const render = async () => readTree(await draw(() => centred(layer, layer.render())));
+      const tree = await render();
+      if (drawsSomething(tree)) return tree;
+      // It waits for the scene to open it.
+      quietly(() => layer.show?.(0));
+      quietly(() => value.show?.(0));
+      return render();
+    };
+
+    let error: string | undefined;
+    const wanted = request.exportName;
+    const candidates = wanted !== undefined && exports.includes(wanted) ? [wanted] : exports;
+    let shown: string | null = null;
+    let tree: RenderedChild[] = [];
+    for (const name of candidates) {
+      try {
+        const drawn = await drawExport(name);
+        shown ??= name;
+        if (!drawsSomething(drawn)) continue;
+        return { exports, shown: name, tree: drawn };
+      } catch (e) {
+        error ??= `${name}: ${message(e)}`;
+      }
+    }
+    tree = [];
+    return { exports, shown: shown ?? candidates[0] ?? null, tree, error };
+  };
+
+  return { load, renderNodes, renderFile };
 }

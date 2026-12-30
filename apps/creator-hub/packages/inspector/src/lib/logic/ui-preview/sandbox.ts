@@ -1,5 +1,11 @@
 import { createPreviewHarness, type PreviewHarness } from './harness';
-import type { PreviewNodesRequest, PreviewNodesResult, PreviewPlatform } from './types';
+import type {
+  PreviewFileRequest,
+  PreviewFileResult,
+  PreviewNodesRequest,
+  PreviewNodesResult,
+  PreviewPlatform,
+} from './types';
 
 const TIMEOUT_MS = 10_000;
 
@@ -109,6 +115,11 @@ export class PreviewSandbox {
   async renderNodes(request: PreviewNodesRequest): Promise<PreviewNodesResult> {
     await this.ready;
     return this.call('renderNodes', [request]);
+  }
+
+  async renderFile(request: PreviewFileRequest): Promise<PreviewFileResult> {
+    await this.ready;
+    return this.call('renderFile', [request]);
   }
 
   dispose(): void {

@@ -39,11 +39,25 @@ export interface PreviewNodesResult {
   errors: Record<number, string>;
 }
 
+export interface PreviewFileRequest {
+  /** The export to draw; the first that draws something when left out. */
+  exportName?: string;
+}
+
+export interface PreviewFileResult {
+  /** The exports that can be drawn. */
+  exports: string[];
+  shown: string | null;
+  tree: RenderedChild[];
+  error?: string;
+}
+
 export type PreviewPlatform = 'desktop' | 'mobile';
 
 /** What the Creator Hub bundles; see `ui-preview.ts` in its main process. */
 export interface UiPreviewRequest {
   kits: string[];
+  file?: string;
 }
 
 export type UiPreviewBundle = { ok: true; code: string } | { ok: false; error: string };

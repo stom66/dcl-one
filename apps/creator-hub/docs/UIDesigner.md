@@ -175,6 +175,10 @@ What a kit component looks like is only known by running it, so the editor does:
 
 Without the Creator Hub there is no bundler: kit components then show as a labelled box, and stay editable.
 
+### Files that can only be previewed
+
+A `Layer` class, or a component that doesn't return JSX directly, can't be edited on the canvas. With the bundler such a file opens as a preview (`openFilePreview`, `Canvas/FilePreviewBar.tsx`): the whole file is built with its imports and drawn as it runs. A layer that waits for something in the running scene draws nothing, and the bar says so. It is drawn in the kit's own colours: a theme the scene passes to the kit isn't applied.
+
 ## Scene Inset (screenInset)
 
 Each top-level root is placed in a screen area via react-ecs' `UiScreenInset` (`'device'` | `'interactable'` | `'none'`), chosen with the **Scene Inset** dropdown in the property panel. The control shows only for top-level roots (`isGuiRoot && activeRoot.topLevel`) — that is "only for Parents". Default: `'device'`.

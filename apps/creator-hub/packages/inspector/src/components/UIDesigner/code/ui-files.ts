@@ -19,6 +19,8 @@ export interface UiFile {
   editable: boolean;
   /** Why the editor can't open it; set only when `editable` is false. */
   reason?: string;
+  /** It draws from a class, as UI kits' layers do: that can only be previewed, even where the file has components to edit as well. */
+  layer?: boolean;
 }
 
 export const SOURCE_DIR = 'src';
@@ -74,6 +76,8 @@ export async function listTsxFiles(
 
 const classified = new Map<string, { content: string; file: UiFile }>();
 
+const LAYER_CLASS = /\bclass\s+\w+\s+extends\s+[\w.]*Layer\b/;
+
 async function classify(
   filename: string,
   source: string,
@@ -85,6 +89,7 @@ async function classify(
   const base = {
     filename,
     label: uiFileLabel(filename),
+    ...(LAYER_CLASS.test(source) ? { layer: true } : {}),
   };
   const parser = getCodeParser();
   // Without a parser nothing can be judged; opening the file reports that itself.
@@ -138,4 +143,6 @@ export async function discoverUiFiles(
 }
 
 export const uiFilesKey = (files: readonly UiFile[]): string =>
-  files.map(f => `${f.filename}:${f.editable ? 1 : 0}:${f.reason ?? ''}`).join('|');
+  files
+    .map(f => `${f.filename}:${f.editable ? 1 : 0}:${f.reason ?? ''}:${f.layer ? 1 : 0}`)
+    .join('|');

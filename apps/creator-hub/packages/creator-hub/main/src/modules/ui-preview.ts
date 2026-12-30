@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process';
 import path from 'node:path';
 import log from 'electron-log/main';
 
+import { resolveWithin } from '/shared/resolve-within';
 import type { UiPreviewBundle, UiPreviewRequest } from '/shared/types/ui-preview';
 
 import { getChildEnv, resolveNodeRuntime } from './node-runtime';
@@ -73,8 +74,8 @@ process.stdin.on('end', async () => {
 });
 `;
 
-/** The source of the bundle's entry: it hands the SDK and the kits to the sandbox. */
-export function previewEntry({ kits }: UiPreviewRequest): string {
+/** The source of the bundle's entry: it hands the SDK, the kits and the scene file to the sandbox. */
+export function previewEntry({ kits, file }: UiPreviewRequest): string {
   const kitImports = kits.map((kit, i) => `import * as kit${i} from ${JSON.stringify(kit)}`);
   const kitEntries = kits.map((kit, i) => `${JSON.stringify(kit)}: kit${i}`);
   return [
@@ -83,7 +84,8 @@ export function previewEntry({ kits }: UiPreviewRequest): string {
     `import * as ecs from '@dcl/sdk/ecs'`,
     `import * as math from '@dcl/sdk/math'`,
     ...kitImports,
-    `;(globalThis as any).${PREVIEW_GLOBAL} = { React, reactEcs, ecs, math, kits: { ${kitEntries.join(', ')} } }`,
+    ...(file ? [`import * as file from ${JSON.stringify(`./${file.replace(/\\/g, '/')}`)}`] : []),
+    `;(globalThis as any).${PREVIEW_GLOBAL} = { React, reactEcs, ecs, math, kits: { ${kitEntries.join(', ')} }, file: ${file ? 'file' : 'undefined'} }`,
   ].join('\n');
 }
 
@@ -123,7 +125,7 @@ function runBundler(root: string, entry: string): Promise<UiPreviewBundle> {
   });
 }
 
-/** Bundle the scene's UI kits for the inspector to render in its sandbox. */
+/** Bundle the scene's UI kits, and one of its files, for the inspector to render in its sandbox. */
 export async function bundle(
   projectPath: string,
   request: UiPreviewRequest,
@@ -132,5 +134,14 @@ export async function bundle(
   const kits = [...new Set(request.kits)];
   const badKit = kits.find(kit => !PACKAGE_NAME.test(kit));
   if (badKit !== undefined) return { ok: false, error: `Not a package name: ${badKit}` };
-  return runBundler(root, previewEntry({ kits }));
+  let file: string | undefined;
+  if (request.file !== undefined) {
+    if (!/\.tsx?$/.test(request.file)) return { ok: false, error: 'Not a TypeScript file' };
+    try {
+      file = path.relative(root, await resolveWithin(root, request.file));
+    } catch {
+      return { ok: false, error: 'The file is outside the scene' };
+    }
+  }
+  return runBundler(root, previewEntry({ kits, file }));
 }

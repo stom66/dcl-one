@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setStorage } from '../../../lib/data-layer/client/storage';
 import { createInMemoryStorage } from '../../../lib/logic/storage/in-memory';
 import type { Storage } from '../../../lib/logic/storage/types';
-import { refreshUiKits, spliceKitProp, undoCode } from './store';
+import { openFilePreview, refreshUiKits, spliceKitProp, undoCode } from './store';
 import { refreshRoots, regenerateAggregator, selectRootFile, set, state } from './store-core';
 import type { CodeUINode } from './types';
 
@@ -131,5 +131,33 @@ describe('when a GUI uses the kit', () => {
 
     expect(index).toContain('mountDemo()');
     expect(index).not.toContain("'./theme'");
+  });
+});
+
+describe('when a preview and a file are picked right after each other', () => {
+  const LAYER = 'src/hud.tsx';
+
+  beforeEach(async () => {
+    await write(LAYER, 'export class Hud extends Layer {}\n');
+    await write(HUD, hud('<Column></Column>'));
+    await refreshRoots();
+  });
+
+  it('should show the preview when it was picked last, though the file is still loading', async () => {
+    const file = selectRootFile(HUD);
+    const preview = openFilePreview(LAYER, 'desktop');
+    await Promise.all([file, preview]);
+
+    expect(state.preview?.filename).toBe(LAYER);
+    expect(state.filename).toBeNull();
+  });
+
+  it('should show the file when it was picked last', async () => {
+    const preview = openFilePreview(LAYER, 'desktop');
+    const file = selectRootFile(HUD);
+    await Promise.all([preview, file]);
+
+    expect(state.preview).toBeNull();
+    expect(state.filename).toBe(HUD);
   });
 });

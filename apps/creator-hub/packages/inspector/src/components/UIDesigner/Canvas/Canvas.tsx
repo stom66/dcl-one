@@ -89,7 +89,8 @@ import type { Box, Flow, InsertionSlot } from './reorder';
 import { flowFrom, insertionSlot } from './reorder';
 import { hiddenStyle, nodeStyle, rendersText, TEXT_VALUE_FIELD, textureStyle } from './node-style';
 import { renderTextMarkup } from './text-markup';
-import { RenderedContents, renderedBoxStyle } from './RenderedEntity';
+import { RenderedChildren, RenderedContents, renderedBoxStyle } from './RenderedEntity';
+import { FilePreviewBar } from './FilePreviewBar';
 import { MobileHudPreview } from './MobileHudPreview';
 import { SafeAreaOverlay } from './SafeAreaOverlay';
 import { HudGuidesIcon, MobileIcon, SafeAreaFrameIcon } from './toolbar-icons';
@@ -1242,7 +1243,7 @@ const EmptyRootDropZone: React.FC = () => {
 
 const CanvasComponent: React.FC = () => {
   const tree = useUINodeTree();
-  const { bindingSurface, emptyRoot, roots, filename } = useCodeState();
+  const { bindingSurface, emptyRoot, roots, filename, preview } = useCodeState();
   const kitPreview = useKitPreview();
   const resolveVar = useMemo(() => {
     const map = buildResolveMap(bindingSurface.variables);
@@ -1412,8 +1413,9 @@ const CanvasComponent: React.FC = () => {
         onMouseDown={handlePanStart}
         onContextMenu={e => e.preventDefault()}
       >
+        {preview && !mobileHudSelected ? <FilePreviewBar preview={preview} /> : null}
         <div className="ui-designer-canvas-stagewrap">
-          {tree || mobileHudSelected ? (
+          {tree || preview || mobileHudSelected ? (
             <>
               <div
                 className={cx('ui-designer-canvas-stage', {
@@ -1493,6 +1495,11 @@ const CanvasComponent: React.FC = () => {
                             <CanvasNodeView node={tree} />
                           </KitPreviewContext.Provider>
                         ) : null}
+                        {preview ? (
+                          <div className="ui-designer-canvas-preview">
+                            <RenderedChildren list={preview.tree} />
+                          </div>
+                        ) : null}
                       </div>
                     </>
                   )}
@@ -1529,7 +1536,7 @@ const CanvasComponent: React.FC = () => {
             </div>
           )}
         </div>
-        {tree || mobileHudSelected ? (
+        {tree || preview || mobileHudSelected ? (
           <div className="ui-designer-canvas-zoom">
             {!mobileHudSelected ? (
               <div className="ui-designer-preview-mode-panel">

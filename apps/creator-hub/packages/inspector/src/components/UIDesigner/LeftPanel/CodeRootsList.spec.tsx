@@ -8,8 +8,16 @@ const mocks = vi.hoisted(() => ({
   toggleTopLevel: vi.fn(),
   selectRootFile: vi.fn(),
   renameRoot: vi.fn(),
+  openFilePreview: vi.fn(),
+  canPreview: false,
   roots: [] as { name: string; filename: string; topLevel: boolean }[],
-  uiFiles: [] as { filename: string; label: string; editable: boolean; reason?: string }[],
+  uiFiles: [] as {
+    filename: string;
+    label: string;
+    editable: boolean;
+    reason?: string;
+    layer?: boolean;
+  }[],
   uiFilesTruncated: false,
   filename: null as string | null,
 }));
@@ -19,6 +27,8 @@ vi.mock('../code/store', () => ({
   renameRoot: mocks.renameRoot,
   selectRootFile: mocks.selectRootFile,
   toggleTopLevel: mocks.toggleTopLevel,
+  openFilePreview: mocks.openFilePreview,
+  canPreview: () => mocks.canPreview,
   useCodeState: () => ({
     roots: mocks.roots,
     uiFiles: mocks.uiFiles,
@@ -56,6 +66,8 @@ beforeEach(() => {
   mocks.removeRoot.mockClear();
   mocks.toggleTopLevel.mockClear();
   mocks.selectRootFile.mockClear();
+  mocks.openFilePreview.mockClear();
+  mocks.canPreview = false;
   mocks.uiFiles = [];
   mocks.uiFilesTruncated = false;
   mocks.roots = [root('MainUI'), root('Hud'), root('Card', false)];
@@ -142,6 +154,21 @@ describe('when the scene has react-ecs files outside the managed roots', () => {
     render(<CodeRootsList />);
 
     expect(rowNames()).toEqual(['MainUI', 'Hud', 'Card', 'client/ui/Hud.tsx', 'ui.tsx']);
+  });
+
+  it('should preview a layer when the scene can be built, and gray it out when not', () => {
+    mocks.uiFiles = [
+      { filename: 'src/hud.tsx', label: 'hud.tsx', editable: false, reason: REASON, layer: true },
+    ];
+    const { unmount } = render(<CodeRootsList />);
+    fireEvent.click(rowFor('hud.tsx'));
+    expect(mocks.openFilePreview).not.toHaveBeenCalled();
+    unmount();
+
+    mocks.canPreview = true;
+    render(<CodeRootsList />);
+    fireEvent.click(rowFor('hud.tsx'));
+    expect(mocks.openFilePreview).toHaveBeenCalledWith('src/hud.tsx', null);
   });
 
   it('should open one the editor can edit', () => {
