@@ -54,6 +54,8 @@ import {
   UI_DIR,
   writeToDisk,
 } from './store-core';
+import { themeImportEdits } from './store-theme';
+import { themeKeyOf } from './theme-file';
 import {
   astNodeFor,
   collectNodeLabels,
@@ -203,6 +205,20 @@ export const CHILD_TEMPLATES: Record<UINodeType, string> = {
     "<Dropdown options={['Option 1', 'Option 2']} fontSize={18} uiTransform={{ width: 240, height: 44 }} />",
 };
 
+/** What a new widget looks like in a scene with a theme: its colours are the theme's. */
+export const THEMED_TEMPLATES: Record<UINodeType, string> = {
+  UiEntity:
+    '<UiEntity uiTransform={{ width: 200, height: 100 }} uiBackground={{ color: theme.colors.body }} />',
+  Label:
+    '<Label value="Label" fontSize={24} color={theme.colors.text} uiTransform={{ width: 200, height: 36 }} />',
+  Button:
+    '<Button value="Button" fontSize={18} color={theme.colors.onPrimary} uiTransform={{ width: 160, height: 44 }} uiBackground={{ color: theme.colors.primary }} />',
+  Input:
+    '<Input placeholder="Type here" fontSize={18} color={theme.colors.text} placeholderColor={theme.colors.tertiary} uiTransform={{ width: 240, height: 44 }} uiBackground={{ color: theme.colors.body }} />',
+  Dropdown:
+    "<Dropdown options={['Option 1', 'Option 2']} fontSize={18} color={theme.colors.text} uiTransform={{ width: 240, height: 44 }} uiBackground={{ color: theme.colors.body }} />",
+};
+
 export const IMAGE_TEMPLATE =
   "<UiEntity uiTransform={{ width: 200, height: 200 }} uiBackground={{ color: { r: 1, g: 1, b: 1, a: 1 }, textureMode: 'center' }} />";
 
@@ -227,6 +243,7 @@ export function widgetJsx(
   named = true,
   free = false,
   pos?: DropPoint,
+  templates: Record<UINodeType, string> = CHILD_TEMPLATES,
 ): string {
   let jsx =
     preset === 'image'
@@ -235,13 +252,28 @@ export function widgetJsx(
         ? free
           ? FULLSCREEN_FREE_TEMPLATE
           : FULLSCREEN_TEMPLATE
-        : (CHILD_TEMPLATES[type] ?? CHILD_TEMPLATES.UiEntity);
+        : (templates[type] ?? templates.UiEntity);
   if (free && preset !== 'fullscreen') {
     jsx = jsx.replace('uiTransform={{ ', `uiTransform={{ ${freePositionFields(pos)}, `);
   }
   if (!named) return jsx;
   const kind: WidgetKind = preset === 'image' ? 'Image' : type === 'UiEntity' ? 'Container' : type;
   return withNodeName(jsx, uniqueName(kind, collectNodeLabels(state.parsed?.root)));
+}
+
+/** `widgetJsx` for the open file, in the scene's theme when it has one with the colours the widget takes, and the import that needs. */
+function newWidget(...[type, preset, named, free, pos]: Parameters<typeof widgetJsx>): {
+  jsx: string;
+  imports: Edit[];
+} {
+  const { theme } = state;
+  const themed = widgetJsx(type, preset, named, free, pos, THEMED_TEMPLATES);
+  const used = [...themed.matchAll(/theme\.colors\.\w+/g)].map(m => themeKeyOf(m[0]));
+  const imports =
+    theme && used.length > 0 && used.every(k => k && theme[k]) ? themeImportEdits() : null;
+  return imports
+    ? { jsx: themed, imports }
+    : { jsx: widgetJsx(type, preset, named, free, pos), imports: [] };
 }
 
 /** An edit that needs `name` imported can't be made where the file uses that name for something else: refuse it and say why. */
@@ -263,8 +295,8 @@ export async function spliceAddChildUnlocked(
   if (!ast || !guardElementWrite(parentEntityId, 'spliceAddChild')) return;
   if (!guardImportName(type)) return;
   const parent = findCodeNode(state.parsed?.root, parentEntityId);
-  const jsx = widgetJsx(type, preset, true, parentIsFree(parent), pos);
-  const edits = [...insertChild(ast, state.source, jsx)];
+  const { jsx, imports } = newWidget(type, preset, true, parentIsFree(parent), pos);
+  const edits = [...insertChild(ast, state.source, jsx), ...imports];
   if (state.program) {
     edits.push(...ensureReactEcsImport(state.program as any, type));
   }
@@ -283,7 +315,7 @@ export async function spliceAddWidgetUnlocked(
     dropType === 'inside'
       ? findCodeNode(state.parsed?.root, anchorEntityId)
       : findCodeLayoutParent(state.parsed?.root, anchorEntityId);
-  const jsx = widgetJsx(type, preset, true, parentIsFree(parent));
+  const { jsx, imports } = newWidget(type, preset, true, parentIsFree(parent));
   let edits: Edit[];
   if (dropType === 'inside') {
     if (!guardElementWrite(anchorEntityId, 'spliceAddWidget')) return;
@@ -291,7 +323,7 @@ export async function spliceAddWidgetUnlocked(
   } else {
     edits = [...insertSibling(ast, state.source, jsx, dropType)];
   }
-  edits.push(...ensureReactEcsImport(state.program as any, type));
+  edits.push(...ensureReactEcsImport(state.program as any, type), ...imports);
   await applySourceEdits(edits);
 }
 
@@ -304,10 +336,11 @@ export async function spliceSetRootChildUnlocked(
   if (!activeName) return;
   const fn = findComponentFn(state.program as Parameters<typeof findComponentFn>[0], activeName);
   if (!fn || !guardImportName(type)) return;
-  const jsx = widgetJsx(type, preset, false, true);
+  const { jsx, imports } = newWidget(type, preset, false, true);
   const edits = [
     ...setReturnJsx(fn as Parameters<typeof setReturnJsx>[0], state.source, jsx),
     ...ensureReactEcsImport(state.program as any, type),
+    ...imports,
   ];
   await applySourceEdits(edits);
 }

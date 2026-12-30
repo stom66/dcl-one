@@ -14,6 +14,7 @@ export {
   findCodeNode,
   interactionLayerValue,
 } from './store-nodes';
+export type { ThemeColorKey, ThemeColors } from './theme-presets';
 export { platformBranchesWithContent } from './store-bindings';
 export type { MoveAnchor } from './store-splices';
 
@@ -44,6 +45,7 @@ import {
   toggleTopLevelUnlocked,
   unsetInstancePropUnlocked,
 } from './store-splices';
+import { setThemeColorsUnlocked } from './store-theme';
 import {
   addBindActionUnlocked,
   addBindPropUnlocked,
@@ -70,6 +72,7 @@ import {
   unbindAttributeUnlocked,
 } from './store-bindings';
 
+export const setThemeColors = exclusive(setThemeColorsUnlocked);
 export const undoCode = exclusive(undoCodeUnlocked);
 export const redoCode = exclusive(redoCodeUnlocked);
 export const createRoot = exclusive(createRootUnlocked);

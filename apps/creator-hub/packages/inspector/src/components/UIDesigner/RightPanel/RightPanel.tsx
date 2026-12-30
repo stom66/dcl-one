@@ -12,12 +12,13 @@ import { CodeVariablesPanel } from './LogicPanel/CodeVariablesPanel';
 import { CodePropsPanel } from './LogicPanel/CodePropsPanel';
 import { CodeCallbacksPanel } from './LogicPanel/CodeCallbacksPanel';
 import { ComponentRefPanel } from './LogicPanel/ComponentRefPanel';
+import { ThemePanel } from './ThemePanel';
 
 import '../UIDesigner.css';
 
-type RightTab = 'properties' | 'logic';
+type RightTab = 'properties' | 'logic' | 'theme';
 
-/** Right rail as tabs: Properties (per-node) and Logic (per-root). */
+/** Right rail as tabs: Properties (per-node), Logic (per-root) and Theme (per-scene). */
 const RightPanel: React.FC = () => {
   const [tab, setTab] = useState<RightTab>('properties');
   const selected = useAppSelector(getSelectedNode);
@@ -73,10 +74,21 @@ const RightPanel: React.FC = () => {
         >
           Logic
         </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'theme'}
+          className={`ui-designer-right-rail-tab${tab === 'theme' ? ' active' : ''}`}
+          onClick={() => setTab('theme')}
+        >
+          Theme
+        </button>
       </div>
       <div className="ui-designer-right-rail-tabpanel">
         {tab === 'properties' ? (
           <PropertyPanel />
+        ) : tab === 'theme' ? (
+          <ThemePanel />
         ) : instances.length > 0 ? (
           <>
             {instances.map(instance => (

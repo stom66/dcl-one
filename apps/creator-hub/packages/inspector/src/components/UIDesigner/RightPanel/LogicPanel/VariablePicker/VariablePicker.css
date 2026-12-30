@@ -152,3 +152,28 @@
   font-size: 12px;
   line-height: 1.5;
 }
+
+/* The scene theme's colours, six to a row above the variables. */
+.ui-designer-variable-picker-theme {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: var(--s-1);
+  padding: var(--s-1) var(--s-2) var(--s-2);
+}
+
+.ui-designer-variable-picker-swatch {
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--palette-whiteTransparent-soft);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.ui-designer-variable-picker-swatch:hover {
+  border-color: var(--palette-neutral-softWhite);
+}
+
+.ui-designer-variable-picker-swatch:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}

@@ -5,6 +5,7 @@ import { Block } from '../../../../Block';
 import { Pill } from '../../../../ui/Pill';
 import { isBindableProp, type FieldConfig } from '../field-configs';
 import { BindAffordance } from '../BindAffordance';
+import { BoundValue } from '../BoundValue';
 import { useFieldBinding } from '../useFieldBinding';
 
 import './BindableField.css';
@@ -38,7 +39,7 @@ export const BindableField: React.FC<BindableFieldProps> = ({ field, entity, bou
         info={field.info}
       >
         <Pill
-          content={bound.variable}
+          content={<BoundValue expr={bound.variable} />}
           removeLabel={`Unbind ${bound.variable} from ${field.label ?? field.path}`}
           onRemove={onUnbind}
         />

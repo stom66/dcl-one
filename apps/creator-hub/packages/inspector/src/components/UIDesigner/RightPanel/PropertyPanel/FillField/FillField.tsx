@@ -84,7 +84,8 @@ const FillFieldComponent: React.FC<FillFieldProps> = ({
   const tex = texture?.tex;
   const authored: FillMode | undefined =
     tex?.$case === 'avatarTexture' ? 'avatar' : tex ? 'file' : undefined;
-  const mode: FillMode = authored ?? picked ?? (color ? 'colour' : 'none');
+  const colourBound = !!bindings?.[`${BACKGROUND}.color`];
+  const mode: FillMode = authored ?? picked ?? (color || colourBound ? 'colour' : 'none');
 
   const handleModeChange = (next: FillMode) => {
     setFileError(undefined);

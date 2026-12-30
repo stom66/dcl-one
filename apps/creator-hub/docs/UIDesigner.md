@@ -144,6 +144,17 @@ One case does change the scene's `./ui` import. When the editor had wired `setup
 
 When `src/ui.tsx` goes away, or appears, the aggregator is regenerated in the other form, on the disk poll's next scan or on any root change before it, and `regenerateAggregator` itself rewires `src/index.ts` whenever the form changed: `setupGuis()` becomes `setupUi()`, or is dropped when the scene already calls `setupUi()`. A blank `src/ui.tsx` is still removed (`removeBlankSceneUiModule`), since it would shadow the aggregator as `./ui`. A `src/ui.tsx` or `src/ui/index.tsx` that exists and can't be read is never taken for blank or generated: it is left as it is. The change of form stays due, and the next scan tries it again, until both `src/ui/index.tsx` and `src/index.ts` are in the new form. The same goes for a first wiring that fails, such as with a syntax error in `src/index.ts`. `restoreOrphanedUiImport` still restores a `src/ui.tsx.bak` that an earlier version of the editor left when `./ui` resolves to nothing.
 
+## UI theme
+
+The **Theme** tab of the right panel gives the scene one set of UI colours. They live in the scene's code, in `src/ui/theme.ts` (`export const theme = { colors: { … } }`), and `CodeState.theme` holds what that file says.
+
+- **Presets** (`code/theme-presets.ts`): the default colours of `@stom66/dcl-ui-component-kit` as "Decentraland", and the 26 Bootswatch 5.3.8 themes. The kit's own colour keys are used, so `SetupUiComponentKit({ theme })` takes the object. `text` (text on `body`) and `onPrimary` (text on `primary`) are extra: `light` is unreadable on a white `body`, and black is right on Brite's lime `primary`.
+- **No theme id is stored.** The active preset is the one whose colours the file has (`matchPreset`), and any other set reads as "Custom".
+- **The file is spliced, never regenerated** (`themeColorEdits`), so a hand-written `theme.ts` keeps everything but the colours that change. One without a `theme.colors` object literal is refused, with the reason in `CodeState.themeError`.
+- **A themed colour is an ordinary binding**, `color: theme.colors.primary`. `bindAttribute` adds the import, and refuses in a file that uses the name `theme` for something else. The canvas fills the colours in only to draw (`withThemeColors`), and only when `theme` is imported from `src/ui/theme.ts` (`ParsedUI.usesTheme`). A theme reference written by hand in a Hover, Pressed or Selected state works in the scene but isn't drawn on the canvas.
+- **New widgets** take `THEMED_TEMPLATES` while the scene has a theme with the colours they use.
+- The theme file has no place in the per-file undo history; the tab has its own one-step Undo after a preset is picked.
+
 ## Scene Inset (screenInset)
 
 Each top-level root is placed in a screen area via react-ecs' `UiScreenInset` (`'device'` | `'interactable'` | `'none'`), chosen with the **Scene Inset** dropdown in the property panel. The control shows only for top-level roots (`isGuiRoot && activeRoot.topLevel`) — that is "only for Parents". Default: `'device'`.

@@ -4,6 +4,7 @@ import type { Entity } from '@dcl/ecs';
 import { Pill } from '../../../../ui/Pill';
 import { isBindableProp, type FieldConfig } from '../field-configs';
 import { BindAffordance } from '../BindAffordance';
+import { BoundValue } from '../BoundValue';
 import { useFieldBinding } from '../useFieldBinding';
 
 import './BindableSubField.css';
@@ -27,7 +28,7 @@ export const BindableSubField: React.FC<BindableSubFieldProps> = ({
     return (
       <div className="ui-designer-bindable-subfield">
         <Pill
-          content={bound}
+          content={<BoundValue expr={bound} />}
           removeLabel={`Unbind ${bound} from ${field.path}`}
           onRemove={onUnbind}
         />

@@ -1,0 +1,92 @@
+.ui-designer-theme-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 26px;
+  padding: var(--s-2) var(--s-3) 0;
+  color: var(--ui-designer-text);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.ui-designer-theme-undo {
+  height: 26px;
+  padding: 0 var(--s-2);
+  background: transparent;
+  border: none;
+  border-radius: var(--shape-borderRadius);
+  color: var(--ui-designer-text);
+  font-family: var(--font-family);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.ui-designer-theme-undo:hover {
+  background: var(--white-10);
+}
+
+.ui-designer-theme-error {
+  margin: 0;
+  padding: var(--s-1) var(--s-3) var(--s-2);
+  color: var(--error-main);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.ui-designer-theme-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: var(--s-2);
+  padding: var(--s-1) 0;
+}
+
+/* A card is a small sample of its theme: the name in the theme's text colour on its body. */
+.ui-designer-theme-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--s-2);
+  min-width: 0;
+  height: 56px;
+  padding: var(--s-2);
+  border: 1px solid var(--palette-whiteTransparent-soft);
+  border-radius: var(--shape-borderRadiusMedium);
+  font-family: var(--font-family);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ui-designer-theme-card:hover {
+  border-color: var(--palette-whiteTransparent-backdrop);
+}
+
+.ui-designer-theme-card.selected {
+  box-shadow:
+    0 0 0 2px var(--ui-designer-panel-bg),
+    0 0 0 4px var(--ui-designer-control-accent);
+}
+
+.ui-designer-theme-card:focus-visible,
+.ui-designer-theme-undo:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.ui-designer-theme-card-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ui-designer-theme-card-colors {
+  display: flex;
+  height: 10px;
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.ui-designer-theme-card-colors span {
+  flex: 1 1 0;
+}

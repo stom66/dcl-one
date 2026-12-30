@@ -45,6 +45,9 @@ import {
 import { formatUiSource } from './formatting';
 import { codeToUINodes, findComponentIdSpan, findComponentName } from './parse-adapter';
 import { toComponentName, uniqueFileName } from './root-naming';
+import { importsTheme } from './theme-file';
+import type { ThemeColors } from './theme-presets';
+import { refreshTheme } from './store-theme';
 import type { CodeUINode, ParsedUI } from './types';
 import { discoverUiFiles, type UiFile, uiFilesKey } from './ui-files';
 
@@ -79,6 +82,9 @@ export interface CodeState {
   parsing: boolean;
   canUndo: boolean;
   canRedo: boolean;
+  /** The colours of the scene's `src/ui/theme.ts`; null when it has none. */
+  theme: Partial<ThemeColors> | null;
+  themeError: string | null;
 }
 
 export let state: CodeState = {
@@ -97,6 +103,8 @@ export let state: CodeState = {
   parsing: false,
   canUndo: false,
   canRedo: false,
+  theme: null,
+  themeError: null,
 };
 
 export const listeners = new Set<() => void>();
@@ -318,6 +326,7 @@ export async function resolveComponentTree(name: string): Promise<ResolvedCompon
       componentName: name,
       knownComponents,
     });
+    if (parsed) parsed.usesTheme = importsTheme(result.program, root.filename);
     const surface = buildBindingSurface(result.program, result.comments, source);
     const resolved: ResolvedComponent = {
       parsed,
@@ -458,6 +467,7 @@ export async function loadAndParse(
       }
     }
     const parsed = codeToUINodes(program, source, { knownComponents });
+    if (parsed) parsed.usesTheme = importsTheme(program, filename);
     lastComments = (result.comments as unknown[]) ?? [];
     const bindingSurface = buildBindingSurface(
       program,
@@ -700,7 +710,7 @@ export async function hasSceneUiModule(): Promise<boolean> {
 }
 
 /** The file's text, `''` when it does not exist. Throws when it exists and can't be read, which `readFromDisk` reports as `''` too: a caller about to delete or overwrite the file must tell the two apart. */
-async function readIfExists(storage: Storage, path: string): Promise<string> {
+export async function readIfExists(storage: Storage, path: string): Promise<string> {
   if (!(await storage.exists(path))) return '';
   return decodeUtf8(await storage.readFile(path));
 }
@@ -1021,6 +1031,7 @@ export async function pollDisk(): Promise<void> {
         await loadAndParse(file, disk, { persist: false });
       }
     }
+    await refreshTheme();
     const prev = rootsKey(state.roots);
     const roots = await refreshRoots();
     if (rootsKey(roots) !== prev) await regenerateAggregator(roots);
@@ -1050,6 +1061,7 @@ export function bootstrapCodeMode(): void {
   if (bootstrapped) return;
   bootstrapped = true;
   void (async () => {
+    await refreshTheme();
     const roots = await refreshRoots();
     if (roots.length > 0) {
       await regenerateAggregator(roots);

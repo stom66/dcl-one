@@ -84,6 +84,8 @@ import {
 } from './store-core';
 import { astNodeFor, findCodeNode, guardElementWrite } from './store-nodes';
 import { guardImportName, widgetJsx } from './store-splices';
+import { themeImportEdits } from './store-theme';
+import { THEME_NAME, themeKeyOf } from './theme-file';
 
 export function interactionTargetFor(entityId: number, attrName: string): InteractionAst | null {
   const node = findCodeNode(state.parsed?.root, entityId);
@@ -104,6 +106,7 @@ export async function writeStyleKey(
   opName: string,
   objectName: 'uiTransform' | 'uiBackground',
   fields: Record<string, unknown>,
+  imports: Edit[] = [],
 ): Promise<void> {
   const ast = astNodeFor(entityId) as Parameters<typeof setObjectFields>[0] | undefined;
   if (!ast || !guardElementWrite(entityId, opName)) return;
@@ -111,7 +114,7 @@ export async function writeStyleKey(
   const edits = interaction
     ? setInteractionNested(interaction, 'base', objectName, fields)
     : setObjectFields(ast, objectName, fields);
-  if (edits.length) await applySourceEdits(edits);
+  if (edits.length) await applySourceEdits([...edits, ...imports]);
 }
 
 export async function writeTransformBinding(
@@ -119,6 +122,7 @@ export async function writeTransformBinding(
   opName: string,
   pbKey: string,
   expr: string | undefined,
+  imports: Edit[] = [],
 ): Promise<void> {
   const node = findCodeNode(state.parsed?.root, entityId);
   const current = (node?.uiTransform as Record<string, unknown>) ?? {};
@@ -130,7 +134,7 @@ export async function writeTransformBinding(
     { [pbKey]: undefined, [`${pbKey}Unit`]: undefined },
     bound,
   );
-  await writeStyleKey(entityId, opName, 'uiTransform', fields);
+  await writeStyleKey(entityId, opName, 'uiTransform', fields, imports);
 }
 
 export async function writeBackgroundBinding(
@@ -138,12 +142,12 @@ export async function writeBackgroundBinding(
   opName: string,
   path: string,
   expr: string | undefined,
+  imports: Edit[] = [],
 ): Promise<void> {
   const dot = path.indexOf('.');
   if (dot < 0) {
-    await writeStyleKey(entityId, opName, 'uiBackground', {
-      [path]: expr === undefined ? undefined : raw(expr),
-    });
+    const fields = { [path]: expr === undefined ? undefined : raw(expr) };
+    await writeStyleKey(entityId, opName, 'uiBackground', fields, imports);
     return;
   }
   const group = path.slice(0, dot);
@@ -167,13 +171,20 @@ export async function bindAttributeUnlocked(
   expr: string,
   componentId?: string,
 ): Promise<void> {
+  const imports = themeKeyOf(expr) ? themeImportEdits() : [];
+  if (!imports) {
+    set({
+      error: `Can't use the theme here: this file already uses the name ${THEME_NAME} for something else. Rename it in the code first.`,
+    });
+    return;
+  }
   const objectName = styleObjectFor(componentId);
   if (objectName === 'uiTransform') {
-    await writeTransformBinding(entityId, 'bindAttribute', name, expr);
+    await writeTransformBinding(entityId, 'bindAttribute', name, expr, imports);
     return;
   }
   if (objectName) {
-    await writeBackgroundBinding(entityId, 'bindAttribute', name, expr);
+    await writeBackgroundBinding(entityId, 'bindAttribute', name, expr, imports);
     return;
   }
   const ast = astNodeFor(entityId) as Parameters<typeof setAttributeExpr>[0] | undefined;
@@ -182,10 +193,13 @@ export async function bindAttributeUnlocked(
   const boundExpr = node ? coalesceRequiredAttr(node.type, name, expr) : expr;
   const interaction = interactionTargetFor(entityId, name);
   if (interaction) {
-    await applySourceEdits(setInteractionFlat(interaction, 'base', { [name]: raw(boundExpr) }));
+    await applySourceEdits([
+      ...setInteractionFlat(interaction, 'base', { [name]: raw(boundExpr) }),
+      ...imports,
+    ]);
     return;
   }
-  await applySourceEdits(setAttributeExpr(ast, name, boundExpr));
+  await applySourceEdits([...setAttributeExpr(ast, name, boundExpr), ...imports]);
 }
 
 export async function unbindAttributeUnlocked(

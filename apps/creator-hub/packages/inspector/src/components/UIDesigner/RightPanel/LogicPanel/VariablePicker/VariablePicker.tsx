@@ -7,6 +7,9 @@ import { usePopoverPosition } from '../../../../ui/usePopoverPosition';
 import { KIND_TO_CODE_TYPES, type FieldConfig } from '../../PropertyPanel/field-configs';
 import type { BindVariable } from '../../../code/bindings';
 import { addBindVariable, useCodeState } from '../../../code/store';
+import { themeExpr } from '../../../code/theme-file';
+import { THEME_COLOR_KEYS } from '../../../code/theme-presets';
+import { THEME_COLOR_LABELS } from '../../ThemePanel/labels';
 
 import './VariablePicker.css';
 
@@ -36,7 +39,7 @@ export const VariablePicker: React.FC<VariablePickerProps> = ({
   onPick,
   onDismiss,
 }) => {
-  const { bindingSurface } = useCodeState();
+  const { bindingSurface, theme } = useCodeState();
   const popoverRef = useRef<HTMLDivElement>(null);
   const pos = usePopoverPosition({ anchorRef, popoverRef, open: true, onDismiss, width: 240 });
 
@@ -51,6 +54,14 @@ export const VariablePicker: React.FC<VariablePickerProps> = ({
       .filter(v => allowed.includes(v.type))
       .map(v => ({ key: v.name, label: coercionLabel(field, v), expr: v.expr }));
   }, [bindingSurface, field]);
+
+  const themeKeys = useMemo(
+    () =>
+      theme && (KIND_TO_CODE_TYPES[field.kind] ?? []).includes('Color4')
+        ? THEME_COLOR_KEYS.filter(key => theme[key])
+        : [],
+    [theme, field],
+  );
 
   const commitNew = useCallback(async () => {
     const trimmed = name.trim();
@@ -74,6 +85,25 @@ export const VariablePicker: React.FC<VariablePickerProps> = ({
       className="ui-designer-variable-picker"
       style={{ position: 'fixed', top: pos.top, left: pos.left }}
     >
+      {themeKeys.length > 0 ? (
+        <div
+          className="ui-designer-variable-picker-theme"
+          role="group"
+          aria-label="Theme colours"
+        >
+          {themeKeys.map(key => (
+            <button
+              key={key}
+              type="button"
+              className="ui-designer-variable-picker-swatch"
+              style={{ backgroundColor: theme?.[key] }}
+              aria-label={`Theme ${THEME_COLOR_LABELS[key]}`}
+              title={`Theme: ${THEME_COLOR_LABELS[key]}`}
+              onClick={() => onPick(themeExpr(key))}
+            />
+          ))}
+        </div>
+      ) : null}
       {items.length === 0 ? (
         <div className="ui-designer-variable-picker-empty">No compatible variables.</div>
       ) : null}

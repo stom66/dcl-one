@@ -47,4 +47,6 @@ export interface ParsedUI {
   spans: Map<number, Span>;
   astNodes: Map<number, unknown>;
   hasOpaque: boolean;
+  /** `theme` in this file is the scene's UI theme (see theme-file.ts). */
+  usesTheme?: boolean;
 }

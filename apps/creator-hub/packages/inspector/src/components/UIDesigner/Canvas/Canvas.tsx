@@ -56,6 +56,8 @@ import {
 import type { MoveAnchor } from '../code/store';
 import { buildResolveMap, instanceResolveMap } from '../code/bindings';
 import { previewLayers, resolveInteractionPreview } from '../code/interaction-preview';
+import { withThemeColors } from '../code/theme-file';
+import type { ThemeColors } from '../code/theme-presets';
 import type { CodeUINode } from '../code/types';
 import { MixedContentField } from '../RightPanel/PropertyPanel/MixedContentField';
 import { seedSegments } from '../RightPanel/PropertyPanel/MixedContentField/segments';
@@ -115,6 +117,9 @@ const HANDLE_AXES: Record<
 const HANDLE_DIRS: HandleDir[] = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
 
 import './Canvas.css';
+
+/** The scene's theme, when the open file takes colours from it. */
+const ThemeContext = React.createContext<Partial<ThemeColors> | null>(null);
 
 const VarPreviewContext = React.createContext<(expr: string) => string | undefined>(
   () => undefined,
@@ -262,16 +267,17 @@ const CanvasNode: React.FC<CanvasNodeProps> = ({ node, hidden }) => {
 
   const [canvasHovered, setCanvasHovered] = useState(false);
   const panelLayer = useAppSelector(getInteractionLayer);
+  const theme = useContext(ThemeContext);
   const previewNode = useMemo(
     () =>
       resolveInteractionPreview(
-        node,
+        withThemeColors(node, theme),
         previewLayers({
           layer: isSelected ? panelLayer : undefined,
           hovered: canvasHovered,
         }),
       ),
-    [node, isSelected, panelLayer, canvasHovered],
+    [node, theme, isSelected, panelLayer, canvasHovered],
   );
 
   const text = (previewNode.uiText ?? {}) as { value?: string };
@@ -982,10 +988,11 @@ const CanvasOpaqueNode: React.FC<{ node: CodeUINode; hidden?: boolean }> = ({ no
 const CanvasReadonlyNode: React.FC<{
   node: CodeUINode;
   resolveMap: Record<string, string>;
+  theme: Partial<ThemeColors> | null;
   isRoot?: boolean;
-}> = ({ node, resolveMap, isRoot }) => {
+}> = ({ node, resolveMap, theme, isRoot }) => {
   const resolve = useCallback((expr: string) => resolveMap[expr], [resolveMap]);
-  let style = nodeStyle(node);
+  let style = nodeStyle(withThemeColors(node, theme));
   if (isRoot) {
     style = {
       ...style,
@@ -1050,6 +1057,7 @@ const CanvasReadonlyNode: React.FC<{
           key={String(child.entity)}
           node={child}
           resolveMap={resolveMap}
+          theme={theme}
         />
       ))}
     </div>
@@ -1061,7 +1069,7 @@ const CanvasComponentRefNode: React.FC<{ node: CodeUINode; hidden?: boolean }> =
   hidden,
 }) => {
   const isSelected = useAppSelector(state => getSelectedNodes(state).includes(node.entity));
-  const { componentTrees } = useCodeState();
+  const { componentTrees, theme } = useCodeState();
   const setRef = useCallback(
     (el: HTMLDivElement | null) => {
       if (el) registerNodeElement(node.entity, el);
@@ -1093,6 +1101,7 @@ const CanvasComponentRefNode: React.FC<{ node: CodeUINode; hidden?: boolean }> =
         <CanvasReadonlyNode
           node={resolved.parsed.root}
           resolveMap={resolveMap}
+          theme={resolved.parsed.usesTheme ? theme : null}
           isRoot
         />
       ) : (
@@ -1180,7 +1189,7 @@ const EmptyRootDropZone: React.FC = () => {
 
 const CanvasComponent: React.FC = () => {
   const tree = useUINodeTree();
-  const { bindingSurface, emptyRoot, roots, filename } = useCodeState();
+  const { bindingSurface, emptyRoot, roots, filename, theme, parsed } = useCodeState();
   const resolveVar = useMemo(() => {
     const map = buildResolveMap(bindingSurface.variables);
     return (expr: string) => map[expr];
@@ -1342,262 +1351,264 @@ const CanvasComponent: React.FC = () => {
   }, [isPanning]);
 
   return (
-    <VarPreviewContext.Provider value={resolveVar}>
-      <div
-        ref={viewportRef}
-        className={cx('ui-designer-canvas-viewport', { panning: isPanning })}
-        onMouseDown={handlePanStart}
-        onContextMenu={e => e.preventDefault()}
-      >
-        <div className="ui-designer-canvas-stagewrap">
-          {tree || mobileHudSelected ? (
-            <>
-              <div
-                className={cx('ui-designer-canvas-stage', {
-                  'ui-designer-device-frame': device === 'mobile',
-                })}
-                style={{
-                  width: frameWidth * scale,
-                  height: frameHeight * scale,
-                  transform: `translate(${pan.x}px, ${pan.y}px)`,
-                }}
-              >
+    <ThemeContext.Provider value={parsed?.usesTheme ? theme : null}>
+      <VarPreviewContext.Provider value={resolveVar}>
+        <div
+          ref={viewportRef}
+          className={cx('ui-designer-canvas-viewport', { panning: isPanning })}
+          onMouseDown={handlePanStart}
+          onContextMenu={e => e.preventDefault()}
+        >
+          <div className="ui-designer-canvas-stagewrap">
+            {tree || mobileHudSelected ? (
+              <>
                 <div
-                  className="ui-designer-canvas-screen"
-                  style={
-                    {
-                      width: frameWidth,
-                      height: frameHeight,
-                      transform: `scale(${scale})`,
-                      transformOrigin: 'top left',
-                      '--uid-scale': scale * fitScale,
-                      '--uid-screen-scale': scale,
-                    } as React.CSSProperties
-                  }
+                  className={cx('ui-designer-canvas-stage', {
+                    'ui-designer-device-frame': device === 'mobile',
+                  })}
+                  style={{
+                    width: frameWidth * scale,
+                    height: frameHeight * scale,
+                    transform: `translate(${pan.x}px, ${pan.y}px)`,
+                  }}
                 >
-                  {!fixedRoot ? (
-                    <div
-                      className="ui-designer-canvas-screenfill"
-                      style={screenFill}
-                    />
-                  ) : null}
-                  {mobileHudSelected ? (
-                    <>
-                      <SafeAreaOverlay
-                        width={frameWidth}
-                        height={frameHeight}
-                        device="mobile"
-                        variant="device"
-                        showOutline
-                        showHud={false}
-                      />
-                      <MobileHudPreview
-                        width={frameWidth}
-                        height={frameHeight}
-                        config={mobileHudConfig}
-                      />
-                    </>
-                  ) : (
-                    <>
+                  <div
+                    className="ui-designer-canvas-screen"
+                    style={
+                      {
+                        width: frameWidth,
+                        height: frameHeight,
+                        transform: `scale(${scale})`,
+                        transformOrigin: 'top left',
+                        '--uid-scale': scale * fitScale,
+                        '--uid-screen-scale': scale,
+                      } as React.CSSProperties
+                    }
+                  >
+                    {!fixedRoot ? (
                       <div
-                        className="ui-designer-canvas-rootbg"
-                        style={rootStyle}
+                        className="ui-designer-canvas-screenfill"
+                        style={screenFill}
                       />
-                      {hudVisible ? (
+                    ) : null}
+                    {mobileHudSelected ? (
+                      <>
+                        <SafeAreaOverlay
+                          width={frameWidth}
+                          height={frameHeight}
+                          device="mobile"
+                          variant="device"
+                          showOutline
+                          showHud={false}
+                        />
                         <MobileHudPreview
                           width={frameWidth}
                           height={frameHeight}
                           config={mobileHudConfig}
-                          reference
                         />
-                      ) : null}
-                      {safeAreasVisible && !fixedRoot ? (
-                        <SafeAreaOverlay
-                          width={screen.width}
-                          height={screen.height}
-                          device={device}
-                          variant={overlayVariant}
-                          showOutline
-                          showHud={false}
+                      </>
+                    ) : (
+                      <>
+                        <div
+                          className="ui-designer-canvas-rootbg"
+                          style={rootStyle}
                         />
-                      ) : null}
-                      <div
-                        className="ui-designer-canvas-root"
-                        style={{ ...rootStyle, zIndex: 901 }}
-                      >
-                        {tree ? <CanvasNodeView node={tree} /> : null}
-                      </div>
-                    </>
-                  )}
-                </div>
-              </div>
-            </>
-          ) : emptyRoot ? (
-            <EmptyRootDropZone />
-          ) : (
-            <div className="ui-designer-canvas-empty">
-              <EmptyState
-                icon={<GuiIcon />}
-                title="Start building your UI"
-                message={
-                  <>
-                    Click the <EmptyStateChip>GUIs +</EmptyStateChip> button in the left panel to
-                    add UI elements. Then, select elements such as{' '}
-                    <strong>text, buttons, and images</strong> from the{' '}
-                    <EmptyStateChip>Nodes</EmptyStateChip> section to design what players will see
-                    in your scene.
-                  </>
-                }
-                action={
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={createRoot}
-                  >
-                    <IoAddOutline aria-hidden="true" />
-                    New GUI
-                  </Button>
-                }
-              />
-            </div>
-          )}
-        </div>
-        {tree || mobileHudSelected ? (
-          <div className="ui-designer-canvas-zoom">
-            {!mobileHudSelected ? (
-              <div className="ui-designer-preview-mode-panel">
-                <div className="ui-designer-toggles">
-                  <button
-                    type="button"
-                    className="ui-designer-canvas-zoom-btn ui-designer-toggle ui-designer-compact"
-                    onClick={() => setHudOverride(!hudVisible)}
-                    disabled={device === 'desktop'}
-                    title={
-                      device === 'desktop'
-                        ? 'The HUD only shows in the mobile preview'
-                        : 'Toggle mobile HUD guides'
-                    }
-                    aria-label="Toggle mobile HUD guides"
-                    aria-pressed={hudVisible}
-                  >
-                    <HudGuidesIcon />
-                  </button>
-                  <button
-                    type="button"
-                    className={cx(
-                      'ui-designer-canvas-zoom-btn ui-designer-toggle ui-designer-compact',
-                      { locked: insetLocked },
+                        {hudVisible ? (
+                          <MobileHudPreview
+                            width={frameWidth}
+                            height={frameHeight}
+                            config={mobileHudConfig}
+                            reference
+                          />
+                        ) : null}
+                        {safeAreasVisible && !fixedRoot ? (
+                          <SafeAreaOverlay
+                            width={screen.width}
+                            height={screen.height}
+                            device={device}
+                            variant={overlayVariant}
+                            showOutline
+                            showHud={false}
+                          />
+                        ) : null}
+                        <div
+                          className="ui-designer-canvas-root"
+                          style={{ ...rootStyle, zIndex: 901 }}
+                        >
+                          {tree ? <CanvasNodeView node={tree} /> : null}
+                        </div>
+                      </>
                     )}
-                    onClick={() => {
-                      if (!insetLocked) setShowSafeAreas(s => !s);
-                    }}
-                    disabled={insetLocked}
-                    title={
-                      insetLocked
-                        ? 'Safe-area guides follow the Scene Inset — change it to unlock'
-                        : 'Toggle safe-area guides'
-                    }
-                    aria-label="Toggle safe-area guides"
-                    aria-pressed={safeAreasVisible}
-                  >
-                    <SafeAreaFrameIcon />
-                  </button>
+                  </div>
                 </div>
-                <div
-                  className="ui-designer-device-toggle ui-designer-segmented"
-                  role="group"
-                  aria-label="Preview device"
-                >
-                  <button
-                    type="button"
-                    className="ui-designer-device-toggle-btn ui-designer-toggle"
-                    onClick={() => dispatch(setPlatform({ platform: 'desktop' }))}
-                    title="Desktop preview"
-                    aria-label="Desktop preview"
-                    aria-pressed={device === 'desktop'}
-                  >
-                    <DesktopIcon />
-                  </button>
-                  <button
-                    type="button"
-                    className="ui-designer-device-toggle-btn ui-designer-toggle"
-                    onClick={() => dispatch(setPlatform({ platform: 'mobile' }))}
-                    title="Mobile preview"
-                    aria-label="Mobile preview"
-                    aria-pressed={device === 'mobile'}
-                  >
-                    <MobileIcon />
-                  </button>
-                </div>
+              </>
+            ) : emptyRoot ? (
+              <EmptyRootDropZone />
+            ) : (
+              <div className="ui-designer-canvas-empty">
+                <EmptyState
+                  icon={<GuiIcon />}
+                  title="Start building your UI"
+                  message={
+                    <>
+                      Click the <EmptyStateChip>GUIs +</EmptyStateChip> button in the left panel to
+                      add UI elements. Then, select elements such as{' '}
+                      <strong>text, buttons, and images</strong> from the{' '}
+                      <EmptyStateChip>Nodes</EmptyStateChip> section to design what players will see
+                      in your scene.
+                    </>
+                  }
+                  action={
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={createRoot}
+                    >
+                      <IoAddOutline aria-hidden="true" />
+                      New GUI
+                    </Button>
+                  }
+                />
               </div>
-            ) : null}
-            <div className="ui-designer-zoom-panel">
-              <button
-                type="button"
-                className="ui-designer-canvas-zoom-btn ui-designer-icon-btn"
-                onClick={() => setScale(s => clampZoom(s - ZOOM_STEP))}
-                aria-label="Zoom out"
-              >
-                −
-              </button>
-              {zoomInputValue !== null ? (
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  className="ui-designer-canvas-zoom-level ui-designer-canvas-zoom-level-input"
-                  autoFocus
-                  maxLength={3}
-                  value={zoomInputValue}
-                  onChange={e => {
-                    const digits = e.target.value.replace(/\D/g, '');
-                    setZoomInputValue(
-                      digits === '' ? '' : String(Math.min(parseInt(digits, 10), 200)),
-                    );
-                  }}
-                  onFocus={e => e.currentTarget.select()}
-                  onBlur={commitZoomInput}
-                  onKeyDown={e => {
-                    if (e.key === 'Enter') {
-                      e.currentTarget.blur();
-                    } else if (e.key === 'Escape') {
-                      setZoomInputValue(null);
-                    }
-                  }}
-                  aria-label="Set zoom percentage"
-                />
-              ) : (
-                <input
-                  type="text"
-                  readOnly
-                  className="ui-designer-canvas-zoom-level"
-                  value={`${Math.round(scale * 100)}%`}
-                  onClick={activateZoomEdit}
-                  onKeyDown={e => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      activateZoomEdit();
-                    }
-                  }}
-                  title="Click to type a zoom percentage"
-                  aria-label="Zoom level, click to edit"
-                  aria-live="polite"
-                />
-              )}
-              <button
-                type="button"
-                className="ui-designer-canvas-zoom-btn ui-designer-icon-btn"
-                onClick={() => setScale(s => clampZoom(s + ZOOM_STEP))}
-                disabled={scale >= ZOOM_MAX}
-                title={scale >= ZOOM_MAX ? 'Maximum zoom reached' : undefined}
-                aria-label="Zoom in"
-              >
-                +
-              </button>
-            </div>
+            )}
           </div>
-        ) : null}
-      </div>
-    </VarPreviewContext.Provider>
+          {tree || mobileHudSelected ? (
+            <div className="ui-designer-canvas-zoom">
+              {!mobileHudSelected ? (
+                <div className="ui-designer-preview-mode-panel">
+                  <div className="ui-designer-toggles">
+                    <button
+                      type="button"
+                      className="ui-designer-canvas-zoom-btn ui-designer-toggle ui-designer-compact"
+                      onClick={() => setHudOverride(!hudVisible)}
+                      disabled={device === 'desktop'}
+                      title={
+                        device === 'desktop'
+                          ? 'The HUD only shows in the mobile preview'
+                          : 'Toggle mobile HUD guides'
+                      }
+                      aria-label="Toggle mobile HUD guides"
+                      aria-pressed={hudVisible}
+                    >
+                      <HudGuidesIcon />
+                    </button>
+                    <button
+                      type="button"
+                      className={cx(
+                        'ui-designer-canvas-zoom-btn ui-designer-toggle ui-designer-compact',
+                        { locked: insetLocked },
+                      )}
+                      onClick={() => {
+                        if (!insetLocked) setShowSafeAreas(s => !s);
+                      }}
+                      disabled={insetLocked}
+                      title={
+                        insetLocked
+                          ? 'Safe-area guides follow the Scene Inset — change it to unlock'
+                          : 'Toggle safe-area guides'
+                      }
+                      aria-label="Toggle safe-area guides"
+                      aria-pressed={safeAreasVisible}
+                    >
+                      <SafeAreaFrameIcon />
+                    </button>
+                  </div>
+                  <div
+                    className="ui-designer-device-toggle ui-designer-segmented"
+                    role="group"
+                    aria-label="Preview device"
+                  >
+                    <button
+                      type="button"
+                      className="ui-designer-device-toggle-btn ui-designer-toggle"
+                      onClick={() => dispatch(setPlatform({ platform: 'desktop' }))}
+                      title="Desktop preview"
+                      aria-label="Desktop preview"
+                      aria-pressed={device === 'desktop'}
+                    >
+                      <DesktopIcon />
+                    </button>
+                    <button
+                      type="button"
+                      className="ui-designer-device-toggle-btn ui-designer-toggle"
+                      onClick={() => dispatch(setPlatform({ platform: 'mobile' }))}
+                      title="Mobile preview"
+                      aria-label="Mobile preview"
+                      aria-pressed={device === 'mobile'}
+                    >
+                      <MobileIcon />
+                    </button>
+                  </div>
+                </div>
+              ) : null}
+              <div className="ui-designer-zoom-panel">
+                <button
+                  type="button"
+                  className="ui-designer-canvas-zoom-btn ui-designer-icon-btn"
+                  onClick={() => setScale(s => clampZoom(s - ZOOM_STEP))}
+                  aria-label="Zoom out"
+                >
+                  −
+                </button>
+                {zoomInputValue !== null ? (
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    className="ui-designer-canvas-zoom-level ui-designer-canvas-zoom-level-input"
+                    autoFocus
+                    maxLength={3}
+                    value={zoomInputValue}
+                    onChange={e => {
+                      const digits = e.target.value.replace(/\D/g, '');
+                      setZoomInputValue(
+                        digits === '' ? '' : String(Math.min(parseInt(digits, 10), 200)),
+                      );
+                    }}
+                    onFocus={e => e.currentTarget.select()}
+                    onBlur={commitZoomInput}
+                    onKeyDown={e => {
+                      if (e.key === 'Enter') {
+                        e.currentTarget.blur();
+                      } else if (e.key === 'Escape') {
+                        setZoomInputValue(null);
+                      }
+                    }}
+                    aria-label="Set zoom percentage"
+                  />
+                ) : (
+                  <input
+                    type="text"
+                    readOnly
+                    className="ui-designer-canvas-zoom-level"
+                    value={`${Math.round(scale * 100)}%`}
+                    onClick={activateZoomEdit}
+                    onKeyDown={e => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        activateZoomEdit();
+                      }
+                    }}
+                    title="Click to type a zoom percentage"
+                    aria-label="Zoom level, click to edit"
+                    aria-live="polite"
+                  />
+                )}
+                <button
+                  type="button"
+                  className="ui-designer-canvas-zoom-btn ui-designer-icon-btn"
+                  onClick={() => setScale(s => clampZoom(s + ZOOM_STEP))}
+                  disabled={scale >= ZOOM_MAX}
+                  title={scale >= ZOOM_MAX ? 'Maximum zoom reached' : undefined}
+                  aria-label="Zoom in"
+                >
+                  +
+                </button>
+              </div>
+            </div>
+          ) : null}
+        </div>
+      </VarPreviewContext.Provider>
+    </ThemeContext.Provider>
   );
 };
 

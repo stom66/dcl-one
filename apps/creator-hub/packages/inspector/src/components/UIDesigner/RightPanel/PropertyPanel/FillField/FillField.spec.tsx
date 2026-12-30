@@ -16,13 +16,18 @@ vi.mock('../../../../ui', async importOriginal => ({
 
 const WHITE = { r: 1, g: 1, b: 1, a: 1 };
 
-function renderField(props: { color?: typeof WHITE; texture?: TextureUnion }) {
+function renderField(props: {
+  color?: typeof WHITE;
+  texture?: TextureUnion;
+  bindings?: Record<string, string>;
+}) {
   const onPatch = vi.fn();
   render(
     <FillField
       color={props.color}
       texture={props.texture}
       entity={1 as unknown as Entity}
+      bindings={props.bindings}
       onPatch={onPatch}
     />,
   );
@@ -47,6 +52,15 @@ describe('when the node has a colour but no texture', () => {
     expect(onPatch).toHaveBeenCalledWith({ texture: undefined });
     expect(checked('Image file')).toBe('true');
     expect(checked('Solid colour')).toBe('false');
+  });
+});
+
+describe('when the colour is bound', () => {
+  it('should read as Solid colour and show what it is bound to', () => {
+    renderField({ bindings: { 'core::UiBackground.color': 'state.tint' } });
+
+    expect(checked('Solid colour')).toBe('true');
+    expect(screen.getByText('state.tint')).toBeTruthy();
   });
 });
 
