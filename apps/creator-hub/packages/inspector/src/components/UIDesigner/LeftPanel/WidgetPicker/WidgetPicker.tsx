@@ -1,10 +1,11 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { IoCubeOutline } from 'react-icons/io5';
 import type { Entity } from '@dcl/ecs';
 
 import { usePopoverPosition } from '../../../ui/usePopoverPosition';
 import Search from '../../../Search';
-import { spliceAddChild } from '../../code/store';
+import { spliceAddChild, spliceInsertKit, useCodeState } from '../../code/store';
 import { type UINodeType, type WidgetPreset } from '../../shared/tree-model';
 import { WIDGET_CATALOG } from '../../shared/widget-catalog';
 
@@ -40,6 +41,19 @@ export const WidgetPicker: React.FC<WidgetPickerProps> = ({
     })).filter(c => c.items.length > 0);
   }, [q]);
 
+  const { kits } = useCodeState();
+  const kitCategories = useMemo(() => {
+    if (parent === undefined) return [];
+    return kits
+      .map(kit => ({
+        kit,
+        items: kit.components.filter(
+          c => !q || c.label.toLowerCase().includes(q) || c.category.toLowerCase().includes(q),
+        ),
+      }))
+      .filter(c => c.items.length > 0);
+  }, [kits, parent, q]);
+
   const add = (item: (typeof WIDGET_CATALOG)[number]['items'][number]) => {
     if (onAdd) {
       onAdd(item.type as UINodeType, item.preset);
@@ -62,7 +76,7 @@ export const WidgetPicker: React.FC<WidgetPickerProps> = ({
           placeholder="Search widgets…"
         />
       </div>
-      {categories.length === 0 ? (
+      {categories.length === 0 && kitCategories.length === 0 ? (
         <div className="ui-designer-widget-picker-empty">No widgets match.</div>
       ) : null}
       {categories.map(c => (
@@ -83,6 +97,33 @@ export const WidgetPicker: React.FC<WidgetPickerProps> = ({
                 aria-hidden="true"
               >
                 {item.icon}
+              </span>
+              <span>{item.label}</span>
+            </button>
+          ))}
+        </div>
+      ))}
+      {kitCategories.map(({ kit, items }) => (
+        <div
+          key={kit.module}
+          className="ui-designer-widget-picker-group"
+        >
+          <div className="ui-designer-widget-picker-category">{kit.label}</div>
+          {items.map(item => (
+            <button
+              key={item.name}
+              type="button"
+              className="ui-designer-widget-picker-row"
+              onClick={() => {
+                void spliceInsertKit(parent as unknown as number, kit.module, item.name);
+                onDismiss();
+              }}
+            >
+              <span
+                className="ui-designer-widget-picker-icon"
+                aria-hidden="true"
+              >
+                <IoCubeOutline />
               </span>
               <span>{item.label}</span>
             </button>

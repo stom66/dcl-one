@@ -47,7 +47,12 @@ import {
   toggleTopLevelUnlocked,
   unsetInstancePropUnlocked,
 } from './store-splices';
-import { spliceKitPropUnlocked } from './store-kit-splices';
+import {
+  createRootFromLayoutUnlocked,
+  spliceInsertKitUnlocked,
+  spliceKitPropUnlocked,
+  spliceSetRootKitUnlocked,
+} from './store-kit-splices';
 import {
   addBindActionUnlocked,
   addBindPropUnlocked,
@@ -74,7 +79,10 @@ import {
   unbindAttributeUnlocked,
 } from './store-bindings';
 
+export const createRootFromLayout = exclusive(createRootFromLayoutUnlocked);
+export const spliceInsertKit = exclusive(spliceInsertKitUnlocked);
 export const spliceKitProp = exclusive(spliceKitPropUnlocked);
+export const spliceSetRootKit = exclusive(spliceSetRootKitUnlocked);
 export const undoCode = exclusive(undoCodeUnlocked);
 export const redoCode = exclusive(redoCodeUnlocked);
 export const createRoot = exclusive(createRootUnlocked);

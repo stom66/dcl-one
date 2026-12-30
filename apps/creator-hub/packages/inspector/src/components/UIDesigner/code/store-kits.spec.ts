@@ -4,8 +4,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setStorage } from '../../../lib/data-layer/client/storage';
 import { createInMemoryStorage } from '../../../lib/logic/storage/in-memory';
 import type { Storage } from '../../../lib/logic/storage/types';
-import { refreshUiKits, spliceKitProp, undoCode } from './store';
-import { refreshRoots, regenerateAggregator, selectRootFile, set, state } from './store-core';
+import {
+  createRootFromLayout,
+  refreshUiKits,
+  spliceInsertKit,
+  spliceKitProp,
+  spliceSetRootKit,
+  undoCode,
+} from './store';
+import { refreshRoots, selectRootFile, set, state } from './store-core';
 import type { CodeUINode } from './types';
 
 vi.mock('../../../lib/logic/code-parser', () => ({
@@ -26,8 +33,25 @@ const MANIFEST = {
   components: [
     { name: 'Bar', template: '<Bar id="{id}" />', props: [{ name: 'value', type: 'number' }] },
     { name: 'Column', children: true, props: [{ name: 'uiTransform', type: 'code' }] },
+    { name: 'Tabs', template: '<Tabs><Bar id="{id}" /></Tabs>', children: true },
+  ],
+  layouts: [
+    { name: 'Score', label: 'Score', file: 'layouts/Score.tsx' },
+    { name: 'Gone', label: 'Gone', file: 'layouts/Gone.tsx' },
   ],
 };
+const LAYOUT = `/** @jsx ReactEcs.createElement */
+import ReactEcs, { UiEntity } from '@dcl/sdk/react-ecs'
+import { Bar } from '${KIT}'
+
+export function Score() {
+  return (
+    <UiEntity>
+      <Bar id="score" />
+    </UiEntity>
+  )
+}
+`;
 const hud = (
   body: string,
   imports = 'Column',
@@ -60,12 +84,65 @@ beforeEach(async () => {
   await write('package.json', JSON.stringify({ dependencies: { [KIT]: '1' } }));
   await write(`node_modules/${KIT}/package.json`, '{"version":"1.0.0","dclUiKit":"ui-kit.json"}');
   await write(`node_modules/${KIT}/ui-kit.json`, JSON.stringify(MANIFEST));
+  await write(`node_modules/${KIT}/layouts/Score.tsx`, LAYOUT);
   await write('src/index.ts', 'export function main() {}\n');
   await refreshRoots();
   await refreshUiKits();
 });
 
 afterEach(() => setStorage(undefined as unknown as Storage));
+
+describe('when adding a kit component', () => {
+  it('should put it inside a container of the kit, with its import', async () => {
+    await open(hud('<Column></Column>'));
+
+    await spliceInsertKit(id(state.parsed!.root), KIT, 'Bar');
+    const source = await read(HUD);
+
+    expect(source).toMatch(/<Column>\s*<Bar id="bar1" \/>\s*<\/Column>/);
+    expect(source).toContain(`import { Column, Bar } from '${KIT}'`);
+    expect(await valid(HUD)).toBe(true);
+  });
+
+  it('should import the other components its template uses', async () => {
+    await open(hud('<Column></Column>'));
+
+    await spliceInsertKit(id(state.parsed!.root), KIT, 'Tabs');
+
+    expect(await read(HUD)).toMatch(/import \{ Column, Tabs, Bar \}/);
+    expect(await valid(HUD)).toBe(true);
+  });
+
+  it('should add nothing inside a component that holds no elements', async () => {
+    const source = hud('<Column><Bar id="a" /></Column>', 'Bar, Column');
+    await open(source);
+
+    await spliceInsertKit(id(state.parsed!.root.children[0]), KIT, 'Bar');
+
+    expect(await read(HUD)).toBe(source);
+  });
+
+  it('should call the kit setup in the generated index', async () => {
+    await open(hud('<Column></Column>'));
+
+    await spliceInsertKit(id(state.parsed!.root), KIT, 'Bar');
+
+    expect(await read(INDEX)).toContain(`import { mountDemo } from '${KIT}'`);
+    expect(await read(INDEX)).toMatch(/\n\s+mountDemo\(\)\n/);
+    expect(await valid(INDEX)).toBe(true);
+  });
+
+  it('should fill an empty GUI', async () => {
+    await open(
+      `import ReactEcs from '@dcl/sdk/react-ecs'\n\nexport function Hud() {\n  return null\n}\n`,
+    );
+
+    await spliceSetRootKit(KIT, 'Bar');
+
+    expect(await read(HUD)).toMatch(/<Bar id="bar1" \/>/);
+    expect(await valid(HUD)).toBe(true);
+  });
+});
 
 describe('when setting a prop of a kit component', () => {
   const bar = () => state.parsed!.root.children[0];
@@ -100,36 +177,46 @@ describe('when setting a prop of a kit component', () => {
   });
 });
 
-describe('when a GUI uses the kit', () => {
-  const wire = async () => {
-    await write(HUD, hud('<Column></Column>'));
-    await regenerateAggregator(await refreshRoots());
-    return read(INDEX);
-  };
+describe('when adding a layout of the kit', () => {
+  it('should add it as a GUI, wire it and open it', async () => {
+    expect(await createRootFromLayout(KIT, 'Score')).toBe('Score');
 
-  it('should call the kit setup in the generated index', async () => {
-    const index = await wire();
-
-    expect(index).toContain(`import { mountDemo } from '${KIT}'`);
-    expect(index).toMatch(/\n\s+mountDemo\(\)\n/);
-    expect(await valid(INDEX)).toBe(true);
+    expect(await read('src/ui/Score.tsx')).toBe(LAYOUT);
+    expect(state.filename).toBe('src/ui/Score.tsx');
+    expect(await read(INDEX)).toContain('<Score />');
+    expect(await read(INDEX)).toContain('mountDemo()');
   });
 
-  it('should pass the scene theme to the setup', async () => {
+  it('should give a second copy a name of its own', async () => {
+    await createRootFromLayout(KIT, 'Score');
+
+    const name = await createRootFromLayout(KIT, 'Score');
+
+    expect(name).not.toBe('Score');
+    expect(await read(`src/ui/${name}.tsx`)).toContain(`export function ${name}()`);
+    expect(await read('src/ui/Score.tsx')).toBe(LAYOUT);
+  });
+
+  it('should say when the file is missing', async () => {
+    expect(await createRootFromLayout(KIT, 'Gone')).toBeNull();
+    expect(state.error).toContain("Can't add Gone");
+  });
+
+  it('should pass the scene theme to the kit setup', async () => {
     await write('src/ui/theme.ts', "export const theme = { colors: { primary: '#ff0000' } }\n");
 
-    const index = await wire();
+    await createRootFromLayout(KIT, 'Score');
 
-    expect(index).toContain('mountDemo({ theme })');
-    expect(index).toContain("import { theme } from './theme'");
+    expect(await read(INDEX)).toContain('mountDemo({ theme })');
+    expect(await read(INDEX)).toContain("import { theme } from './theme'");
   });
 
   it('should leave a theme file of another kind out of it', async () => {
     await write('src/ui/theme.ts', "export const colours = ['#ff0000']\n");
 
-    const index = await wire();
+    await createRootFromLayout(KIT, 'Score');
 
-    expect(index).toContain('mountDemo()');
-    expect(index).not.toContain("'./theme'");
+    expect(await read(INDEX)).toContain('mountDemo()');
+    expect(await read(INDEX)).not.toContain("'./theme'");
   });
 });

@@ -476,3 +476,23 @@ export function ensureNamedImport(
   const line = `import { ${name} } from '${from}'`;
   return [{ start: at, end: at, text: at === 0 ? `${line}\n` : `\n${line}` }];
 }
+
+/** Import `name` from `from` under a name the file has free, `<prefix><name>` when its own is taken: a kit's `Label` beside react-ecs's. */
+export function importUnderFreeName(
+  program: { body?: AstNode[] },
+  name: string,
+  from: string,
+  prefix = 'Kit',
+): { local: string; edits: Edit[] } {
+  const group = valueImports(program).filter(d => d.from === from);
+  for (const d of group) {
+    const found = d.names.find(s => (s.imported?.name ?? s.imported?.value) === name);
+    if (found) return { local: found.local.name, edits: [] };
+  }
+  let local = name;
+  for (let n = 1; isNameTaken(program as any, local); n++) {
+    local = `${prefix}${name}${n > 1 ? n : ''}`;
+  }
+  if (local === name) return { local, edits: ensureNamedImport(program, name, from) };
+  return { local, edits: ensureNamedImport(program, `${name} as ${local}`, from) };
+}

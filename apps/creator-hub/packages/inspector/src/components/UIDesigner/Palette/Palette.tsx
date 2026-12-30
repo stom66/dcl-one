@@ -6,6 +6,7 @@ import { useAppSelector } from '../../../redux/hooks';
 import { getMobileHudSelected } from '../../../redux/ui-designer';
 import { useCodeState } from '../code/store';
 import { WIDGET_LIST, type WidgetDef } from '../shared/widget-catalog';
+import { KitPalette } from './KitPalette';
 import { UI_DESIGNER_DND_TYPE, type UIDesignerDragItem } from '../shared/dnd';
 
 const PaletteCard: React.FC<{ entry: WidgetDef; enabled: boolean; disabledTitle: string }> = ({
@@ -55,6 +56,10 @@ const PaletteComponent: React.FC = () => {
           disabledTitle={disabledTitle}
         />
       ))}
+      <KitPalette
+        enabled={enabled}
+        disabledTitle={disabledTitle}
+      />
     </div>
   );
 };

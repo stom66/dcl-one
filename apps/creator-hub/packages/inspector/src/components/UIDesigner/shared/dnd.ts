@@ -6,4 +6,5 @@ export const UI_DESIGNER_DND_TYPE = 'ui-designer-node';
 export type UIDesignerDragItem =
   | { source: 'palette'; type: UINodeType; preset?: WidgetPreset }
   | { source: 'component'; name: string }
+  | { source: 'kit'; module: string; component: string }
   | { source: 'tree'; entity: number };

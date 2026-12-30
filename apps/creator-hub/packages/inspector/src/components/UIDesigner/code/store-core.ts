@@ -687,7 +687,7 @@ export async function refreshUiFiles(): Promise<UiFile[]> {
 }
 
 /** The base names (no extension) of everything in `src/ui/` except `exceptFilename`: what a new root's file must not collide with. */
-async function takenUiNames(exceptFilename?: string): Promise<string[]> {
+export async function takenUiNames(exceptFilename?: string): Promise<string[]> {
   const names = state.roots.filter(r => r.filename !== exceptFilename).map(r => r.name);
   try {
     for (const e of (await getStorage()?.list(UI_DIR)) ?? []) {

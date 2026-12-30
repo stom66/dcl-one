@@ -191,3 +191,12 @@ export function findKitComponent(
 ): UiKitComponent | undefined {
   return kits.find(k => k.module === module)?.components.find(c => c.name === name);
 }
+
+/** The template with an id no other element of the file has. */
+export function kitElementJsx(component: UiKitComponent, source: string): string {
+  if (!component.template.includes('{id}')) return component.template;
+  const base = component.name[0].toLowerCase() + component.name.slice(1);
+  let n = 1;
+  while (source.includes(`${base}${n}`)) n++;
+  return component.template.replaceAll('{id}', `${base}${n}`);
+}

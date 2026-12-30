@@ -49,6 +49,7 @@ import {
   createRoot as createCodeRoot,
   spliceMove,
   spliceSetRootChild,
+  spliceSetRootKit,
   spliceUiTransformPosition,
   spliceUiTransformPositions,
   spliceUiTransformResize,
@@ -1205,6 +1206,7 @@ const EmptyRootDropZone: React.FC = () => {
       drop: (item, monitor) => {
         if (monitor.didDrop()) return;
         if (item.source === 'palette') void spliceSetRootChild(item.type, item.preset);
+        else if (item.source === 'kit') void spliceSetRootKit(item.module, item.component);
       },
       collect: monitor => ({ isOver: monitor.isOver({ shallow: true }) }),
     }),

@@ -36,6 +36,7 @@ import {
   acceptsChildren,
   addPlatformBranch,
   spliceAddWidget,
+  spliceInsertKit,
   spliceMove,
   spliceRenameNode,
 } from '../code/store';
@@ -195,12 +196,16 @@ const NodeTreeImpl: React.FC<{ filter?: string }> = ({ filter = '' }) => {
   const handleExternalDrop = useCallback(
     (item: unknown, target: UINode, dropType: DropType) => {
       const drag = item as UIDesignerDragItem;
-      if (drag.source !== 'palette') return;
+      if (drag.source !== 'palette' && drag.source !== 'kit') return;
       const t = target as CodeUINode;
       const dt: DropType =
         target.entity === tree?.entity && dropType !== 'inside' ? 'inside' : dropType;
       if (dt === 'inside' && !acceptsChildren(t)) return;
       if (t.platform) return;
+      if (drag.source === 'kit') {
+        void spliceInsertKit(target.entity as unknown as number, drag.module, drag.component, dt);
+        return;
+      }
       void spliceAddWidget(target.entity as unknown as number, dt, drag.type, drag.preset);
     },
     [tree],

@@ -146,7 +146,7 @@ When `src/ui.tsx` goes away, or appears, the aggregator is regenerated in the ot
 
 ## UI kits
 
-A UI kit is an npm package of react-ecs components, such as DUCK (`@stom66/dcl-ui-component-kit`). The editor draws a kit's components and edits their props. Nothing in the editor is specific to DUCK but the name of a DUCK from before it had a manifest (`DUCK_KIT`).
+A UI kit is an npm package of react-ecs components, such as DUCK (`@stom66/dcl-ui-component-kit`). The editor draws a kit's components, edits their props, and offers them in the palette with the kit's example layouts. Nothing in the editor is specific to DUCK but the name of a DUCK from before it had a manifest (`DUCK_KIT`).
 
 ### The manifest
 
@@ -154,13 +154,13 @@ A kit names its manifest in `package.json`, `"dclUiKit": "./ui-kit.json"`. `code
 
 | Field | What it is |
 | --- | --- |
-| `name` | The kit's name |
+| `name` | The kit's name in the palette |
 | `setup` | A function the kit exports, called once before the first render with nothing, or with `{ theme }` when the scene has a `src/ui/theme.ts` that exports `theme` |
 | `components[]` | `name` (the export), `label`, `category`, `description`, `template`, `children`, `props` |
-| `components[].template` | The element to add for a new one, with `{id}` where its id goes. Not used yet |
+| `components[].template` | The element a drop adds. `{id}` becomes an id the file doesn't have yet |
 | `components[].children` | Whether other elements can go inside it. A drop on one that takes none goes to the container around it |
 | `components[].props[]` | `name`, `type`, `options`, `description`, `required`, `common` (shown first, not under "More options") |
-| `layouts[]` | `name` (the component the file exports), `label`, `description`, `file` (a `.tsx` in the package). Not used yet |
+| `layouts[]` | `name` (the component the file exports), `label`, `description`, `file` (a `.tsx` in the package) |
 
 A prop's `type` is `string`, `number`, `boolean`, `enum`, `color`, `size` (a number, or text such as `'50%'`), `callback`, or `code` for the rest, which the panel shows and leaves to the code. An unknown type reads as `code`.
 
@@ -174,6 +174,10 @@ What a kit component looks like is only known by running it, so the editor does:
 4. `Canvas/RenderedEntity.tsx` draws those entities, with the file's own editable elements in their places.
 
 Without the Creator Hub there is no bundler: kit components then show as a labelled box, and stay editable.
+
+### Layouts
+
+Picking a layout copies its file to `src/ui/<Name>.tsx` and wires it like any new root (`createRootFromLayout`), so the scene owns the copy: a kit update never changes it.
 
 ## Scene Inset (screenInset)
 

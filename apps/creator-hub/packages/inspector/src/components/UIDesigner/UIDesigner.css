@@ -127,6 +127,37 @@
   outline-offset: 1px;
 }
 
+/* A kit's cards, under their category's name. */
+.ui-designer-palette-section {
+  flex: 0 0 auto;
+  padding-left: 12px;
+  border-left: 1px solid var(--ui-designer-hairline);
+}
+
+.ui-designer-palette-title {
+  margin: 0 0 6px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--ui-designer-text-muted);
+}
+
+.ui-designer-palette-cards {
+  display: flex;
+  gap: 8px;
+}
+
+.ui-designer-palette-layout {
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.ui-designer-palette-layout:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
 .ui-designer-kit-prop-code {
   font-size: 12px;
   color: var(--ui-designer-text-muted);

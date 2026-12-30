@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
 import { createInMemoryStorage } from '../../../lib/logic/storage/in-memory';
-import { discoverUiKits, DUCK_KIT, readUiKitManifest } from './ui-kits';
+import {
+  discoverUiKits,
+  DUCK_KIT,
+  kitElementJsx,
+  readUiKitManifest,
+  type UiKitComponent,
+} from './ui-kits';
 
 const json = (value: unknown) => Buffer.from(JSON.stringify(value));
 
@@ -90,5 +96,14 @@ describe('when looking for the kits of a scene', () => {
 
   it('should find none in a scene without a package.json', async () => {
     expect(await discoverUiKits(createInMemoryStorage())).toEqual([]);
+  });
+});
+
+describe('when making the element of a component', () => {
+  it('should use an id the file does not have', () => {
+    const bar = { name: 'Bar', template: '<Bar id="{id}" />' } as UiKitComponent;
+
+    expect(kitElementJsx(bar, '')).toBe('<Bar id="bar1" />');
+    expect(kitElementJsx(bar, '<Bar id="bar1" /><Bar id="bar2" />')).toBe('<Bar id="bar3" />');
   });
 });
