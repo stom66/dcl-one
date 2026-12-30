@@ -14,6 +14,7 @@ import { Dropdown } from '../../../../ui';
 import type { FieldConfig } from '../field-configs';
 import { FillField } from '../FillField';
 import { FlowField } from '../FlowField';
+import { FontFileField } from '../FontFileField';
 import { MixedContentField } from '../MixedContentField';
 import type { OverflowFlag } from '../overflow-flags';
 import { ResizeField } from '../ResizeField';
@@ -119,6 +120,15 @@ export const FieldRow = React.memo(function FieldRow({
               [field.path]: field.sanitize ? field.sanitize(e.target.value) : e.target.value,
             })
           }
+        />,
+      );
+    }
+    case 'font-file': {
+      return bindable(
+        <FontFileField
+          value={(raw as string | undefined) ?? ''}
+          label={field.label}
+          onChange={path => onPatch({ [field.path]: path || undefined })}
         />,
       );
     }

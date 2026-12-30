@@ -8,6 +8,7 @@ import {
   YGU_POINT,
   YGU_UNDEFINED,
 } from '../../../lib/sdk/ui-transform-constants';
+import { isFontFile, sceneFontFamily } from '../../../lib/scene-fonts';
 import type { FieldConfig } from '../RightPanel/PropertyPanel/field-configs';
 import type { UINode, UINodeType } from '../shared/tree-model';
 
@@ -114,6 +115,18 @@ export const TEXT_VALUE_FIELD: FieldConfig = {
   mixable: true,
 };
 
+type NodeFont = { font?: number; fontSrc?: unknown };
+
+/** The font props of a node, whichever kind of element carries them. */
+export const nodeFont = (node: UINode): NodeFont =>
+  (node.uiText ?? node.uiInput ?? node.uiDropdown ?? {}) as NodeFont;
+
+function fontFamily({ font, fontSrc }: NodeFont): string | undefined {
+  const builtIn = font === undefined ? undefined : FONT_FAMILY[font];
+  if (typeof fontSrc !== 'string' || !isFontFile(fontSrc)) return builtIn;
+  return `"${sceneFontFamily(fontSrc)}", ${builtIn ?? FONT_FAMILY[0]}`;
+}
+
 export function nodeStyle(node: UINode): React.CSSProperties {
   const t = (node.uiTransform ?? {}) as Record<string, number | undefined>;
   const b = (node.uiBackground ?? {}) as {
@@ -123,7 +136,6 @@ export function nodeStyle(node: UINode): React.CSSProperties {
     color?: { r: number; g: number; b: number; a?: number };
     fontSize?: number;
     textAlign?: number;
-    font?: number;
   };
 
   const style: React.CSSProperties = {
@@ -242,15 +254,14 @@ export function nodeStyle(node: UINode): React.CSSProperties {
   if (text?.fontSize !== undefined) {
     style.fontSize = `${text.fontSize}px`;
   }
+  const family = fontFamily(nodeFont(node));
+  if (family) style.fontFamily = family;
   if (rendersText(node.type)) {
     const ta = typeof text.textAlign === 'number' ? text.textAlign : 4;
     const flex = TEXT_ALIGN_FLEX[ta] ?? TEXT_ALIGN_FLEX[4];
     style.justifyContent = flex.justifyContent;
     style.alignItems = flex.alignItems;
     style.textAlign = TEXT_ALIGN_H[ta] ?? 'center';
-    if (text.font !== undefined && FONT_FAMILY[text.font]) {
-      style.fontFamily = FONT_FAMILY[text.font];
-    }
   } else if (text?.textAlign !== undefined && TEXT_ALIGN_H[text.textAlign]) {
     style.textAlign = TEXT_ALIGN_H[text.textAlign];
   }

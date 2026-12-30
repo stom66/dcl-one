@@ -3,6 +3,7 @@ export type FieldKind =
   | 'length-vec'
   | 'number'
   | 'string'
+  | 'font-file'
   | 'color'
   | 'enum'
   | 'boolean'

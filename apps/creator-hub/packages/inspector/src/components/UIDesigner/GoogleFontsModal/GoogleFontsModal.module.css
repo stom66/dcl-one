@@ -1,0 +1,149 @@
+/* Level with the canvas's floating controls and the menus of the dropdowns: at the same level the
+   later one in the page wins, so this covers the controls and its own dropdown opens over it. */
+.overlay:global(.ModalOverlay) {
+  z-index: 1000;
+}
+
+.modal:global(.Modal) {
+  width: 800px;
+  height: min(640px, calc(100vh - 32px));
+}
+
+.filters {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 20px;
+}
+
+.search {
+  flex: 1;
+}
+
+.category {
+  flex-shrink: 0;
+  width: 180px;
+}
+
+.columns {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 1fr 1fr;
+  min-height: 0;
+  border-block: 1px solid var(--white-10);
+}
+
+.list,
+.styles {
+  margin: 0;
+  padding: 8px;
+  overflow: hidden auto;
+}
+
+.list {
+  border-right: 1px solid var(--white-10);
+  list-style: none;
+}
+
+.family {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  padding: 8px 12px;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  color: var(--palette-neutral-softWhite);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.family:hover,
+.style:hover {
+  background: var(--palette-whiteTransparent-faint);
+}
+
+.family[aria-pressed="true"] {
+  background: var(--palette-whiteTransparent-subtle);
+}
+
+.family:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+}
+
+.familySample {
+  overflow: hidden;
+  font-size: 22px;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.familyName,
+.styleName,
+.note {
+  color: var(--palette-neutral-gray3);
+  font-size: 12px;
+}
+
+.style {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.styleText {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.sample {
+  overflow: hidden;
+  color: var(--palette-neutral-softWhite);
+  font-size: 18px;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.empty {
+  place-self: center;
+  margin: 0;
+  padding: 24px;
+  color: var(--palette-neutral-gray3);
+  font-size: 14px;
+  text-align: center;
+}
+
+.footer {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 12px;
+  padding: 16px 20px;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.note {
+  margin: 0;
+  line-height: 1.4;
+}
+
+.add {
+  flex-shrink: 0;
+  white-space: nowrap;
+}

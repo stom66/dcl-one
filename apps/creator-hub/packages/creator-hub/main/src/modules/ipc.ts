@@ -41,6 +41,7 @@ import {
   revertTurn,
 } from './scene-mcp';
 import * as optimizer from './optimizer';
+import * as googleFonts from './google-fonts';
 import * as recording from './recording';
 import * as recordingTools from './recording/tools';
 import * as sceneExport from './scene-export';
@@ -259,6 +260,8 @@ export function initIpc({ beforeQuitCleanup }: InitIpcOptions) {
   handle('optimizer.tools', () => optimizer.tools());
   handle('optimizer.installTools', (_event, path) => optimizer.installTools(path));
   handle('optimizer.resizeTextures', (_event, textures) => optimizer.resizeTextures(textures));
+  // the UI Editor's Google Fonts browser
+  handle('googleFonts.download', (_event, request) => googleFonts.downloadGoogleFont(request));
   // session recorder (Record button: speech + editor actions for the AI assistant)
   handle('recording.start', (event, path, title, language) =>
     recording.start(event.sender, path, title, language),

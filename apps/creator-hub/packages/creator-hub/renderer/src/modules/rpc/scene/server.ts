@@ -1,8 +1,9 @@
 import type { Transport } from '@dcl/mini-rpc';
 import { RPC } from '@dcl/mini-rpc';
 
+import type { GoogleFontFiles, GoogleFontRequest } from '/shared/types/google-fonts';
 import type { TextureResizeRequest, TextureTools } from '/shared/types/optimizer';
-import { ai, fs, editor, consoleWindow, misc, optimizer, pkg } from '#preload';
+import { ai, fs, editor, consoleWindow, googleFonts, misc, optimizer, pkg } from '#preload';
 
 import { type Project } from '/shared/types/projects';
 import type { AiAssetMention } from '/shared/types/ai';
@@ -53,6 +54,7 @@ export enum Method {
   RECORD_EVENTS = 'record_events',
   GET_TEXTURE_TOOLS = 'get_texture_tools',
   RESIZE_TEXTURES = 'resize_textures',
+  DOWNLOAD_GOOGLE_FONT = 'download_google_font',
   NOTIFY_SMART_ITEMS = 'notify_smart_items',
 }
 
@@ -80,6 +82,7 @@ export type Params = {
   [Method.RECORD_EVENTS]: { events: RecordedEvent[] };
   [Method.GET_TEXTURE_TOOLS]: Record<string, never>;
   [Method.RESIZE_TEXTURES]: { textures: TextureResizeRequest[] };
+  [Method.DOWNLOAD_GOOGLE_FONT]: GoogleFontRequest;
   [Method.NOTIFY_SMART_ITEMS]: SmartItemsNotice;
 };
 
@@ -110,6 +113,7 @@ export type Result = {
   [Method.RECORD_EVENTS]: void;
   [Method.GET_TEXTURE_TOOLS]: TextureTools;
   [Method.RESIZE_TEXTURES]: { textures: Uint8Array[] };
+  [Method.DOWNLOAD_GOOGLE_FONT]: GoogleFontFiles;
   [Method.NOTIFY_SMART_ITEMS]: void;
 };
 
@@ -323,6 +327,8 @@ export class SceneRpcServer extends RPC<Method, Params, Result> {
     this.handle('resize_textures', async ({ textures }) => {
       return { textures: await optimizer.resizeTextures(textures) };
     });
+
+    this.handle('download_google_font', async request => googleFonts.download(request));
 
     this.handle('prompt_assistant', async ({ text }) => {
       if (typeof text !== 'string' || text.trim() === '') return;

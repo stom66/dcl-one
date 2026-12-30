@@ -99,6 +99,15 @@ Dragging a multi-selection moves every selected absolute node together and commi
 > suppression flag is module-level in `group-drag.ts` so whichever node receives
 > the bubbled click can honor it.
 
+## Custom fonts
+
+`fontSrc` names a `.ttf` file of the scene, which the canvas loads with `FontFace` (`lib/scene-fonts`). The property needs `@dcl/sdk` 7.31.0, so below that the Custom Font field offers the SDK update instead: a scene that uses it there does not compile.
+
+- **The download runs in Creator Hub's main process** (`main/src/modules/google-fonts.ts`, the `download_google_font` scene RPC). Google picks the format by `User-Agent`: a page gets woff2 subsets, which the explorers reject. The standalone inspector can browse fonts but not add one.
+- **The CSS API answers 200 for families and weights it lacks**, and leaves them out of the stylesheet. Check the faces in the answer, never the status.
+- **The list of families is a snapshot** (`lib/google-fonts/catalog.json`). `packages/inspector/scripts/update-google-fonts.ts` rebuilds it from a checkout of google/fonts and drops what the API does not serve.
+- **Scene fonts are listed through the storage, not the asset catalog**, whose host side leaves `.ttf` files out.
+
 ## Mode persistence
 
 The 2D/3D mode is stored per scene in `.editor/project.json` (`ProjectInfo.uiDesignerOpen`), not in the composite, so it never ships with the scene and survives an app relaunch. `buildInspectorUrl` passes it to the inspector as the `uiDesignerOpen` param, and `useRestorePersistedMode` replays it into Redux once, synchronously, on load, when `uiEditorEnabled` is on. A toggle writes it back through the `set_ui_designer_mode` scene RPC. A scene that never chose a mode gets `false` and opens in 3D. `docs/inspector-gotchas.md` says why neither the composite nor `localStorage` can hold it.

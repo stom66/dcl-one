@@ -17,7 +17,15 @@ const ELEMENT_TYPE: Record<string, UINodeType> = {
   Button: 'Button',
 };
 
-const UI_TEXT_PROPS = new Set(['value', 'fontSize', 'textAlign', 'color', 'font', 'textWrap']);
+const UI_TEXT_PROPS = new Set([
+  'value',
+  'fontSize',
+  'textAlign',
+  'color',
+  'font',
+  'fontSrc',
+  'textWrap',
+]);
 
 const UI_INPUT_PROPS = new Set([
   'placeholder',
@@ -27,6 +35,7 @@ const UI_INPUT_PROPS = new Set([
   'disabled',
   'textAlign',
   'font',
+  'fontSrc',
   'fontSize',
 ]);
 
@@ -39,6 +48,7 @@ const UI_DROPDOWN_PROPS = new Set([
   'color',
   'textAlign',
   'font',
+  'fontSrc',
   'fontSize',
 ]);
 

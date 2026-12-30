@@ -28,6 +28,7 @@ enum Method {
   RECORD_EVENTS = 'record_events',
   GET_TEXTURE_TOOLS = 'get_texture_tools',
   RESIZE_TEXTURES = 'resize_textures',
+  DOWNLOAD_GOOGLE_FONT = 'download_google_font',
   NOTIFY_SMART_ITEMS = 'notify_smart_items',
 }
 
@@ -55,6 +56,7 @@ type Params = {
   [Method.RECORD_EVENTS]: { events: RecordedEvent[] };
   [Method.GET_TEXTURE_TOOLS]: Record<string, never>;
   [Method.RESIZE_TEXTURES]: { textures: TextureResizeRequest[] };
+  [Method.DOWNLOAD_GOOGLE_FONT]: GoogleFontRequest;
   [Method.NOTIFY_SMART_ITEMS]: SmartItemsNotice;
 };
 
@@ -72,6 +74,14 @@ export type TextureResizeRequest = {
 
 // Whether the host has the toolchain that resizes textures, and the download it takes otherwise.
 export type TextureTools = { installed: boolean; downloadSizeMb: number };
+
+// One style of a Google Fonts family. `license` is the path of its license in google/fonts.
+export type GoogleFontRequest = {
+  family: string;
+  weight: number;
+  italic: boolean;
+  license: string;
+};
 
 // The AI assistant's quick actions: write the game design document, or social media posts.
 export type AiQuickAction = 'plan_game' | 'social_posts';
@@ -121,6 +131,7 @@ type Result = {
   [Method.RECORD_EVENTS]: void;
   [Method.GET_TEXTURE_TOOLS]: TextureTools;
   [Method.RESIZE_TEXTURES]: { textures: Uint8Array[] };
+  [Method.DOWNLOAD_GOOGLE_FONT]: { font: Uint8Array; license: Uint8Array };
   [Method.NOTIFY_SMART_ITEMS]: void;
 };
 
@@ -199,6 +210,11 @@ export class SceneClient extends RPC<Method, Params, Result> {
   // The host resizes with its optimizer's toolchain, which it downloads first when it is missing.
   resizeTextures = (textures: TextureResizeRequest[]) => {
     return this.request('resize_textures', { textures });
+  };
+
+  // The font as a `.ttf` file and the text of its license, neither written to the scene.
+  downloadGoogleFont = (request: GoogleFontRequest) => {
+    return this.request('download_google_font', request);
   };
 
   // Ask the host to pop the debug console out into a separate window (#1272), or to close it

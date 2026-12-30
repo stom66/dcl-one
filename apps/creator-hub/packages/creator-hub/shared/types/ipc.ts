@@ -28,6 +28,7 @@ import type {
   OptimizeToolsInfo,
   TextureResizeRequest,
 } from './optimizer';
+import type { GoogleFontFiles, GoogleFontRequest } from './google-fonts';
 import type { RecordingResult, RecordingStartResult, RecordingToolsStatus } from './recording';
 
 export type IpcResult<T> = {
@@ -272,6 +273,7 @@ export interface Ipc {
   'optimizer.tools': () => Promise<OptimizeToolsInfo>;
   'optimizer.installTools': (path: string) => Promise<OptimizeToolsInfo>;
   'optimizer.resizeTextures': (textures: TextureResizeRequest[]) => Promise<Uint8Array[]>;
+  'googleFonts.download': (request: GoogleFontRequest) => Promise<GoogleFontFiles>;
   'recording.start': (
     projectPath: string,
     projectTitle: string,

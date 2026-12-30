@@ -57,6 +57,7 @@ export * as custom from './modules/custom';
 export * as myLevels from './modules/my-levels';
 export * as oxc from './modules/oxc';
 export * as optimizer from './modules/optimizer';
+export * as googleFonts from './modules/google-fonts';
 export * as recording from './modules/recording';
 export * as sceneExport from './modules/scene-export';
 export * as landUnpublish from './modules/land-unpublish';

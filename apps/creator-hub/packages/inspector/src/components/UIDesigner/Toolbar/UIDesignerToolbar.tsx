@@ -1,6 +1,7 @@
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { BiUndo, BiRedo, BiBadgeCheck, BiPlay, BiPause, BiStop } from 'react-icons/bi';
 import { AiOutlineInfoCircle as InfoIcon } from 'react-icons/ai';
+import { RiFontSize } from 'react-icons/ri';
 
 import { withSdk } from '../../../hoc/withSdk';
 import { getSceneClient } from '../../../lib/rpc/scene';
@@ -25,6 +26,7 @@ import {
 } from '../../../hooks/useHotkey';
 import { useLevelTabs } from '../../Levels';
 import { redoCode, undoCode, useCodeState } from '../code/store';
+import { GoogleFontsModal } from '../GoogleFontsModal';
 import { ToolbarButton } from '../../Toolbar/ToolbarButton';
 import { Tools } from './Tools';
 
@@ -35,6 +37,8 @@ const UIDesignerToolbar = withSdk(({ sdk }) => {
   const sceneInfoContent = useAppSelector(selectSceneInfo).content;
   const dispatch = useAppDispatch();
   const [uiState, updateUIState] = useInspectorUIState();
+
+  const [fontsOpen, setFontsOpen] = useState(false);
 
   const showSceneInfoButton = !!sceneInfoContent;
   const isSceneInfoPanelOpen = !!uiState?.sceneInfoPanelVisible;
@@ -121,6 +125,14 @@ const UIDesignerToolbar = withSdk(({ sdk }) => {
         </>
       )}
       <div className="RightContent">
+        <ToolbarButton
+          className="google-fonts ui-designer-icon-btn"
+          aria-label="Google Fonts"
+          onClick={() => setFontsOpen(true)}
+          title="Google Fonts: add fonts to the scene"
+        >
+          <RiFontSize />
+        </ToolbarButton>
         {showSceneInfoButton && (
           <ToolbarButton
             className="scene-info ui-designer-toggle"
@@ -132,6 +144,7 @@ const UIDesignerToolbar = withSdk(({ sdk }) => {
           </ToolbarButton>
         )}
       </div>
+      {fontsOpen && <GoogleFontsModal onClose={() => setFontsOpen(false)} />}
     </div>
   );
 });

@@ -1,0 +1,1 @@
+export { GoogleFontsModal } from './GoogleFontsModal';

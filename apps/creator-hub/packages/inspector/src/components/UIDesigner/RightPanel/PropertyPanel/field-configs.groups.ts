@@ -383,6 +383,15 @@ export const STYLE_GROUP = {
   ],
 };
 
+const fontFileField = (componentId: string): FieldConfig => ({
+  label: 'Custom Font',
+  componentId,
+  path: 'fontSrc',
+  kind: 'font-file',
+  core: true,
+  info: 'A .ttf file from your scene, drawn instead of the Typography one. Typography stays the fallback, such as while the scene’s assets are not optimized for the desktop client.',
+});
+
 export const TEXT_GROUP = {
   title: 'Text',
   fields: [
@@ -414,6 +423,7 @@ export const TEXT_GROUP = {
       core: true,
       info: 'Text size in pixels.',
     },
+    fontFileField(TEXT),
     {
       label: 'Colour',
       componentId: TEXT,
@@ -493,6 +503,7 @@ export const INPUT_GROUP = {
       core: true,
       info: 'Text size in pixels.',
     },
+    fontFileField(INPUT),
     {
       label: 'Colour',
       componentId: INPUT,
@@ -581,6 +592,7 @@ export const DROPDOWN_GROUP = {
       core: true,
       info: 'Text size in pixels.',
     },
+    fontFileField(DROPDOWN),
     {
       label: 'Colour',
       componentId: DROPDOWN,

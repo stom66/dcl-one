@@ -17,6 +17,7 @@ const BACKGROUND_BINDABLE_PATHS = new Set([
 /** Which code-mode variable types a field kind can bind to; a kind absent here is not bindable at all. */
 export const KIND_TO_CODE_TYPES: Partial<Record<FieldKind, string[]>> = {
   string: ['string', 'number', 'boolean'],
+  'font-file': ['string'],
   number: ['number'],
   length: ['number'],
   index: ['number'],

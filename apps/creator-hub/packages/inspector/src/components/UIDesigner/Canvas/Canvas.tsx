@@ -34,6 +34,7 @@ import {
 import { getUIDesignerSnapEnabled, getUIDesignerTool } from '../../../redux/ui';
 import { UIDesignerTool } from '../../../redux/ui/types';
 import { Button } from '../../Button';
+import { useSceneFont } from '../../../lib/scene-fonts';
 import { YGPT_ABSOLUTE, YGPT_RELATIVE } from '../../../lib/sdk/ui-transform-constants';
 import { UI_DESIGNER_DND_TYPE, type UIDesignerDragItem } from '../shared/dnd';
 import { EmptyState, EmptyStateChip, GuiIcon } from '../EmptyState';
@@ -84,7 +85,14 @@ import {
 } from './group-drag';
 import type { Box, Flow, InsertionSlot } from './reorder';
 import { flowFrom, insertionSlot } from './reorder';
-import { hiddenStyle, nodeStyle, rendersText, TEXT_VALUE_FIELD, textureStyle } from './node-style';
+import {
+  hiddenStyle,
+  nodeFont,
+  nodeStyle,
+  rendersText,
+  TEXT_VALUE_FIELD,
+  textureStyle,
+} from './node-style';
 import { renderTextMarkup } from './text-markup';
 import { MobileHudPreview } from './MobileHudPreview';
 import { SafeAreaOverlay } from './SafeAreaOverlay';
@@ -807,6 +815,7 @@ const CanvasNode: React.FC<CanvasNodeProps> = ({ node, hidden }) => {
     };
   }, [isResizing, node.entity]);
 
+  useSceneFont(nodeFont(previewNode).fontSrc);
   const baseStyle = nodeStyle(previewNode);
   const liveOffset = isDragging || isReordering ? liveOffsetRef.current : (groupLive ?? heldOffset);
   let style: React.CSSProperties = liveOffset
@@ -985,6 +994,7 @@ const CanvasReadonlyNode: React.FC<{
   isRoot?: boolean;
 }> = ({ node, resolveMap, isRoot }) => {
   const resolve = useCallback((expr: string) => resolveMap[expr], [resolveMap]);
+  useSceneFont(nodeFont(node).fontSrc);
   let style = nodeStyle(node);
   if (isRoot) {
     style = {
